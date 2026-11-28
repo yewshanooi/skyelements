@@ -539,11 +539,13 @@ body[data-scroll-locked] {
   scroll-behavior: smooth;
 }
 
-/* Keep the draggable mobile selection surface deterministic across Tailwind rebuilds. */
+/* Keep the active view easy to distinguish from the white capsule in light mode. */
 .mobile-nav-drag-indicator {
-  background-color: #e8e8e8 !important;
+  background-color: #dbeafe !important;
+  box-shadow: inset 0 0 0 1px rgba(18, 100, 163, 0.22), 0 1px 3px rgba(18, 100, 163, 0.14) !important;
 }
 
 :is(.dark, .dark *) .mobile-nav-drag-indicator {
-  background-color: #393939 !important;
+  background-color: #2a3f59 !important;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.32), 0 1px 3px rgba(0, 0, 0, 0.24) !important;
 }

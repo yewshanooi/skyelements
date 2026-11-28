@@ -31,6 +31,7 @@ import {
 } from '@/sales/lib/filterUtils';
 import type { SalesOption, OptionType } from '@/sales/lib/optionTypes';
 import type { SalesSettings } from '@/sales/lib/salesSettings';
+import type { SalesInsightCache, SalesInsightCacheEntry } from '@/sales/types/ai';
 import { OptionsProvider, useOptionsStore } from '@/sales/context/OptionsContext';
 import { SettingsProvider, useFormulaSetting } from '@/sales/context/SettingsContext';
 import { generateSalesPdfReport } from '@/sales/services/exportPdfService';
@@ -102,6 +103,26 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
   const [isDeletingOrders, setIsDeletingOrders] = useState(false);
   const hasInitializedInitialSalesRef = useRef(Boolean(initialSales !== undefined));
+  // ChartView unmounts during client-side view changes, so retain each generated
+  // insight here and reuse it without another loading state or database read.
+  const [salesInsightCaches, setSalesInsightCaches] = useState<Record<string, SalesInsightCache>>({});
+
+  const currentSalesInsightCache = salesInsightCaches[user?.id ?? 'anonymous'] ?? {};
+  const handleSalesInsightChange = useCallback((entry: SalesInsightCacheEntry) => {
+    const userKey = user?.id ?? 'anonymous';
+    setSalesInsightCaches((previous) => {
+      const userCache = previous[userKey] ?? {};
+      if (userCache[entry.key] === entry.text) return previous;
+
+      return {
+        ...previous,
+        [userKey]: {
+          ...userCache,
+          [entry.key]: entry.text,
+        },
+      };
+    });
+  }, [user?.id]);
 
   const [customFormula] = useFormulaSetting();
   const { onOptionRenamed, getOptionColor } = useOptionsStore();
@@ -515,6 +536,8 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
                   sales={sales}
                   filters={filters}
                   initialSalesInsight={initialSalesInsight}
+                  salesInsightCache={currentSalesInsightCache}
+                  onSalesInsightChange={handleSalesInsightChange}
                   onFiltersChange={handleFiltersChange}
                   onResetSearch={() => handleSearchChange('')}
                 />

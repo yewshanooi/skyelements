@@ -34,7 +34,7 @@ import type {
   OverviewKpiLayoutState,
   KpiCardId,
 } from '@/sales/types/chart';
-import type { SalesInsightData } from '@/sales/types/ai';
+import type { SalesInsightCache, SalesInsightCacheEntry, SalesInsightData } from '@/sales/types/ai';
 import {
   ALL_WIDGET_WIDTHS,
   WIDTH_COL_SPAN_CLASS,
@@ -76,6 +76,8 @@ interface ChartViewProps {
   sales: SaleItem[];
   filters: FilterState;
   initialSalesInsight?: string | null;
+  salesInsightCache?: SalesInsightCache;
+  onSalesInsightChange?: (entry: SalesInsightCacheEntry) => void;
   onFiltersChange: (filters: FilterState) => void;
   onResetSearch?: () => void;
 }
@@ -252,6 +254,8 @@ export const ChartView: FC<ChartViewProps> = ({
   sales,
   filters,
   initialSalesInsight,
+  salesInsightCache,
+  onSalesInsightChange,
   onFiltersChange,
   onResetSearch,
 }) => {
@@ -486,7 +490,13 @@ export const ChartView: FC<ChartViewProps> = ({
     isLoading: isGeneratingAiInsight,
     isCheckingDailyInsight,
     handleGenerateInsight,
-  } = useAIInsight(aiInsightData, true, initialSalesInsight);
+  } = useAIInsight(
+    aiInsightData,
+    true,
+    initialSalesInsight,
+    salesInsightCache,
+    onSalesInsightChange,
+  );
 
   const handleResetFilters = () => {
     onFiltersChange(DEFAULT_EMPTY_FILTERS);

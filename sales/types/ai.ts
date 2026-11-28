@@ -66,6 +66,13 @@ export interface QueryMetricsResult {
   source: 'postgres_rpc' | 'snapshot_fallback';
 }
 
+export interface SalesInsightCacheEntry {
+  key: string;
+  text: string;
+}
+
+export type SalesInsightCache = Record<string, string>;
+
 export interface SalesInsightData {
   totalOrders: number;
   revenue: number;
