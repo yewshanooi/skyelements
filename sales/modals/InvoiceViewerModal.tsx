@@ -1,99 +1,93 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FC } from 'react';
 import { X, FileText, Printer, ExternalLink, Loader2 } from 'lucide-react';
 import type { SaleItem } from '@/sales/types';
 import { getInvoiceSignedUrlAction } from '@/sales/services/salesActions';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { PdfPreview } from './PdfPreview';
+import { isSafeUrl, printImageDocument } from './printDocument';
 
 interface InvoiceViewerModalProps {
   sale: SaleItem | null;
   onClose: () => void;
 }
 
-const escapeHtml = (str?: string | number | null) => {
-  if (str === undefined || str === null) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-};
+const LoadingIndicator = () => (
+  <div className="flex items-center gap-2 text-xs text-neutral-500 py-12">
+    <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+    <span>Loading...</span>
+  </div>
+);
 
-/**
- * Validates that a URL strictly uses safe web schemes (https, http, or blob).
- * Prevents javascript: pseudo-protocols and data: HTML injection.
- */
-const isSafeUrl = (url?: string | null): boolean => {
-  if (!url) return false;
-  const trimmed = url.trim();
-  return (
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('blob:')
-  );
-};
+interface ImagePreviewProps {
+  url: string;
+  alt: string;
+}
 
-/**
- * Print an image document directly via an isolated hidden iframe
- */
-const printImageDocument = (url: string, title: string) => {
-  if (!isSafeUrl(url)) {
-    console.warn('Blocked printing from unsafe image URL');
-    return;
-  }
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.style.visibility = 'hidden';
-  iframe.title = 'Print Frame';
-  document.body.appendChild(iframe);
+const ImagePreview: FC<ImagePreviewProps> = ({ url, alt }) => {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
-  const doc = iframe.contentWindow?.document;
-  if (!doc) {
-    window.print();
-    return;
-  }
+  useEffect(() => {
+    setIsLoading(true);
+    setHasError(false);
+  }, [url]);
 
-  doc.open();
-  doc.write(`<!DOCTYPE html><html><head><title>${escapeHtml(title) || 'Document'}</title><style>@page{size:auto;margin:0;}*,*::before,*::after{box-sizing:border-box;}html,body{margin:0;padding:0;background:#fff;width:100%;height:100%;}body{display:flex;align-items:center;justify-content:center;padding:10mm;}img{max-width:100%;max-height:96vh;object-fit:contain;display:block;margin:0 auto;}</style></head><body><img id="p" src="${escapeHtml(url)}" alt="Document" /></body></html>`);
-  doc.close();
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image?.complete) return;
 
-  const imgEl = doc.getElementById('p') as HTMLImageElement | null;
-  const cleanup = () => {
-    setTimeout(() => {
-      if (document.body.contains(iframe)) {
-        document.body.removeChild(iframe);
-      }
-    }, 2000);
-  };
-
-  const triggerPrint = () => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } catch (e) {
-      console.error('Error printing image via iframe:', e);
-      window.print();
-    } finally {
-      cleanup();
-    }
-  };
-
-  if (imgEl) {
-    if (imgEl.complete) {
-      setTimeout(triggerPrint, 100);
+    if (image.naturalWidth > 0) {
+      setIsLoading(false);
     } else {
-      imgEl.onload = () => setTimeout(triggerPrint, 100);
-      imgEl.onerror = () => triggerPrint();
+      setIsLoading(false);
+      setHasError(true);
     }
-  } else {
-    triggerPrint();
-  }
+  }, [url]);
+
+  return (
+    <div className="relative flex h-full w-full items-center justify-center overflow-auto rounded bg-neutral-100 dark:bg-neutral-950">
+      {!hasError && (
+        <img
+          ref={imageRef}
+          src={url}
+          alt={alt}
+          loading="eager"
+          decoding="async"
+          onLoad={() => setIsLoading(false)}
+          onError={() => {
+            setIsLoading(false);
+            setHasError(true);
+          }}
+          className={`max-h-full max-w-full rounded object-contain transition-opacity duration-300 ${
+            isLoading ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
+      )}
+      {isLoading && !hasError && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <LoadingIndicator />
+        </div>
+      )}
+      {hasError && (
+        <div className="flex flex-col items-center gap-2 p-6 text-center text-xs text-neutral-500">
+          <FileText className="h-7 w-7 text-neutral-400" />
+          <span>Image preview is unavailable.</span>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            Open image instead
+          </a>
+        </div>
+      )}
+    </div>
+  );
 };
 
 export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose }) => {
@@ -102,6 +96,14 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
   const invoiceUrl = sale?.invoice_url || '';
   const [resolvedUrl, setResolvedUrl] = useState<string>(invoiceUrl);
   const [isLoadingUrl, setIsLoadingUrl] = useState<boolean>(Boolean(invoiceUrl));
+  const [isPdfLoading, setIsPdfLoading] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
+  const [isPdfPrintReady, setIsPdfPrintReady] = useState(false);
+  const pdfPrintHandlerRef = useRef<(() => Promise<void>) | null>(null);
+  const handlePdfPrintReady = (handler: (() => Promise<void>) | null) => {
+    pdfPrintHandlerRef.current = handler;
+    setIsPdfPrintReady(Boolean(handler));
+  };
 
   useEffect(() => {
     if (!invoiceUrl) {
@@ -147,13 +149,24 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
   const invoiceName = sale.invoice_name || (sale.invoice_url ? 'Attachment Invoice' : 'Invoice');
   const isPdf = invoiceName.toLowerCase().endsWith('.pdf') || resolvedUrl.toLowerCase().includes('.pdf');
   const safeResolvedUrl = isSafeUrl(resolvedUrl) ? resolvedUrl : null;
-  const pdfViewerUrl = safeResolvedUrl
-    ? `${safeResolvedUrl}${safeResolvedUrl.includes('#') ? '&' : '#'}view=FitH&toolbar=1&navpanes=0`
-    : '';
 
-  const handlePrint = () => {
-    if (isLoadingUrl || isPdf || !safeResolvedUrl) return;
-    printImageDocument(safeResolvedUrl, invoiceName);
+  const handlePrint = async () => {
+    if (isLoadingUrl || isPrinting || !safeResolvedUrl) return;
+
+    setIsPrinting(true);
+    try {
+      if (isPdf) {
+        const printPdf = pdfPrintHandlerRef.current;
+        if (!printPdf) return;
+        await printPdf();
+      } else {
+        printImageDocument(safeResolvedUrl, invoiceName);
+      }
+    } catch (error) {
+      console.error('Could not print invoice:', error);
+    } finally {
+      setIsPrinting(false);
+    }
   };
 
   return (
@@ -168,7 +181,7 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-[#202020] rounded-xl sm:rounded-2xl shadow-2xl border border-neutral-200 dark:border-neutral-800 w-full max-w-2xl overflow-hidden flex flex-col max-h-[76dvh] sm:max-h-[88vh] invoice-modal-dialog select-text overscroll-contain my-auto"
+        className="bg-white dark:bg-[#202020] rounded-xl sm:rounded-2xl shadow-2xl border border-neutral-200 dark:border-neutral-800 w-full max-w-2xl h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] overflow-hidden flex flex-col invoice-modal-dialog select-text overscroll-contain my-auto"
       >
         {/* Header */}
         <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50/50 dark:bg-neutral-900/50 invoice-modal-header no-print">
@@ -194,12 +207,12 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
                 <ExternalLink className="w-4 h-4" />
               </a>
             )}
-            {!isPdf && safeResolvedUrl && (
+            {safeResolvedUrl && (
               <button
-                onClick={handlePrint}
-                disabled={isLoadingUrl}
+                onClick={() => void handlePrint()}
+                disabled={isLoadingUrl || isPrinting || (isPdf && !isPdfPrintReady)}
                 className="p-1.5 sm:p-2 text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Print Image"
+                title={isPdf ? 'Print PDF' : 'Print Image'}
               >
                 <Printer className="w-4 h-4" />
               </button>
@@ -214,30 +227,31 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
         </div>
 
         {/* Invoice Preview Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 sm:space-y-6 invoice-printable-content">
+        <div className="p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 sm:space-y-6 invoice-printable-content">
           {sale.invoice_url ? (
-            <div className="rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950 flex flex-col items-center justify-center p-2 min-h-[220px]">
+            <div className="rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950 flex flex-col items-center justify-center p-2 h-full min-h-[220px]">
               {isLoadingUrl ? (
-                <div className="flex items-center gap-2 text-xs text-neutral-500 py-12">
-                  <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
-                  <span>Loading...</span>
-                </div>
+                <LoadingIndicator />
               ) : isPdf ? (
                 safeResolvedUrl ? (
-                  <iframe
-                    src={pdfViewerUrl}
-                    className="w-full h-[460px] rounded border-0 bg-white"
-                    title="PDF Invoice Preview"
-                  />
+                  <div className="relative h-full w-full">
+                    <PdfPreview
+                      url={safeResolvedUrl}
+                      printTitle={invoiceName}
+                      onLoadingChange={setIsPdfLoading}
+                      onPrintReady={handlePdfPrintReady}
+                    />
+                    {isPdfLoading && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-neutral-100 dark:bg-neutral-950 transition-opacity duration-200">
+                        <LoadingIndicator />
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="text-xs text-neutral-500 py-12">Invalid or unsafe PDF URL</div>
                 )
               ) : safeResolvedUrl ? (
-                <img
-                  src={safeResolvedUrl}
-                  alt="Invoice receipt preview"
-                  className="max-h-[420px] object-contain rounded"
-                />
+                <ImagePreview url={safeResolvedUrl} alt="Invoice receipt preview" />
               ) : (
                 <div className="text-xs text-neutral-500 py-12">Invalid or unsafe image URL</div>
               )}
