@@ -74,6 +74,7 @@ import { AIInsightButton, AIInsightWidget, useAIInsight } from './widgets/AIInsi
 
 interface ChartViewProps {
   sales: SaleItem[];
+  userId?: string;
   filters: FilterState;
   initialSalesInsight?: string | null;
   salesInsightCache?: SalesInsightCache;
@@ -252,6 +253,7 @@ const WIDGET_CONFIG_MAP = new Map(ALL_WIDGET_CONFIGS.map((w) => [w.id, w]));
 
 export const ChartView: FC<ChartViewProps> = ({
   sales,
+  userId,
   filters,
   initialSalesInsight,
   salesInsightCache,
@@ -496,6 +498,7 @@ export const ChartView: FC<ChartViewProps> = ({
     initialSalesInsight,
     salesInsightCache,
     onSalesInsightChange,
+    userId,
   );
 
   const handleResetFilters = () => {

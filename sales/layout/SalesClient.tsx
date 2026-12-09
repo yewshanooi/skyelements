@@ -534,6 +534,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
               {currentView === 'chart' && (
                 <ChartView
                   sales={sales}
+                  userId={user?.id}
                   filters={filters}
                   initialSalesInsight={initialSalesInsight}
                   salesInsightCache={currentSalesInsightCache}
