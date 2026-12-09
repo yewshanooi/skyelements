@@ -359,6 +359,8 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
                     <button
                       type="button"
                       key={`${cell.dateStr}-${idx}`}
+                      // Prevent input blur from committing manual text before the calendar click.
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleSelectDate(cell.dateStr)}
                       className={`h-7 w-7 mx-auto rounded-full flex items-center justify-center text-xs transition-all cursor-pointer relative ${
                         isSelected

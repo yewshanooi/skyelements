@@ -19,7 +19,6 @@ interface PopoverPosition {
   top?: number;
   bottom?: number;
   left: number;
-  width: number;
   placement: 'bottom' | 'top';
 }
 
@@ -44,31 +43,46 @@ export const TableInvoiceDialog: FC<TableInvoiceDialogProps> = ({
     const rect = anchor.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return;
 
-    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const gutter = Math.min(12, viewportWidth / 2);
-    const maxWidth = Math.max(0, viewportWidth - gutter * 2);
     const preferredWidth = viewportWidth < 640 ? 270 : 285;
-    const popoverWidth = Math.min(preferredWidth, maxWidth);
-    const popoverHeight = dialogRef.current?.offsetHeight || 180;
+    const popoverWidth = dialogRef.current?.offsetWidth || preferredWidth;
+    const popoverHeight = dialogRef.current?.offsetHeight || 320;
     const spaceBelow = viewportHeight - rect.bottom;
     const spaceAbove = rect.top;
-    const placement: PopoverPosition['placement'] =
-      spaceBelow < Math.min(popoverHeight, 220) && (spaceAbove > spaceBelow || spaceAbove > 180)
-        ? 'top'
-        : 'bottom';
 
-    const left = Math.max(gutter, Math.min(rect.left, viewportWidth - popoverWidth - gutter));
-    setPosition(
+    // Keep the placement decision consistent with the date and location
+    // pickers: use the space available on each side of the anchor and prefer
+    // the top when the row is near the bottom of the viewport.
+    let placement: PopoverPosition['placement'] = 'bottom';
+    if (spaceBelow < Math.min(popoverHeight, 330) && (spaceAbove > spaceBelow || spaceAbove > 200)) {
+      placement = 'top';
+    }
+
+    let left = rect.left;
+    if (left + popoverWidth > viewportWidth - 12) {
+      left = rect.right - popoverWidth;
+    }
+    left = Math.max(12, Math.min(left, viewportWidth - popoverWidth - 12));
+    const nextPosition: PopoverPosition =
       placement === 'top'
-        ? { bottom: viewportHeight - rect.top + 4, left, width: popoverWidth, placement }
-        : { top: rect.bottom + 4, left, width: popoverWidth, placement }
+        ? { bottom: viewportHeight - rect.top + 4, left, placement }
+        : { top: rect.bottom + 4, left, placement };
+
+    setPosition((previous) =>
+      previous &&
+      previous.placement === nextPosition.placement &&
+      previous.left === nextPosition.left &&
+      previous.top === nextPosition.top &&
+      previous.bottom === nextPosition.bottom
+        ? previous
+        : nextPosition
     );
   }, []);
 
   useLayoutEffect(() => {
     computePosition();
-  }, [computePosition]);
+  }, [computePosition, isUploading, sale.invoice_name, sale.invoice_url]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -128,12 +142,9 @@ export const TableInvoiceDialog: FC<TableInvoiceDialogProps> = ({
                 ? { bottom: `${position.bottom}px` }
                 : { top: `${position.top}px` }),
               left: `${position.left}px`,
-              width: `${position.width}px`,
-              maxWidth: `${position.width}px`,
-              boxSizing: 'border-box',
               zIndex: 99999,
             }}
-            className="min-w-0 pointer-events-auto overflow-hidden p-3 bg-white dark:bg-[#202020] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-xl space-y-2 animate-in fade-in-50 zoom-in-95 duration-100 text-xs select-none"
+            className="w-[270px] sm:w-[285px] max-w-[calc(100vw-24px)] min-w-0 pointer-events-auto overflow-hidden p-3 bg-white dark:bg-[#202020] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-xl space-y-2 animate-in fade-in-50 zoom-in-95 duration-100 text-xs select-none"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">Invoice</h3>

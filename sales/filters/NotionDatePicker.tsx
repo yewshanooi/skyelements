@@ -493,6 +493,8 @@ export const NotionDatePicker: FC<NotionDatePickerProps> = ({
                 {/* Date Button */}
                 <button
                   type="button"
+                  // Keep the active input focused so its blur handler cannot overwrite the calendar selection.
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelectDate(cell.dateStr)}
                   className={`h-7 w-7 rounded-full flex items-center justify-center text-xs transition-all cursor-pointer relative z-10 ${
                     isStart || isEnd
