@@ -64,6 +64,7 @@ export function AuthDialog({
         </button>
 
         <AuthCard
+          key={defaultMode}
           defaultMode={defaultMode}
           redirectTo={redirectTo}
           inDialog

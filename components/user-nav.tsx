@@ -37,18 +37,8 @@ export function UserNav({
   redirectTo,
 }: UserNavProps) {
   const { openAuth, user: contextUser, signOut: contextSignOut, isLoadingUser } = useAuthModal();
-  const [currentUser, setCurrentUser] = React.useState<UserProfile | null>(
-    initialUser !== undefined ? initialUser : (contextUser ?? null)
-  );
+  const currentUser = initialUser !== undefined ? initialUser : (contextUser ?? null);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    if (initialUser !== undefined) {
-      setCurrentUser(initialUser);
-      return;
-    }
-    setCurrentUser(contextUser);
-  }, [initialUser, contextUser]);
 
   const handleSignout = async () => {
     if (customSignout) {
@@ -62,7 +52,6 @@ export function UserNav({
   };
 
   const handleProfileUpdate = (updated: UserProfile) => {
-    setCurrentUser(updated);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("skyelements:profile-updated", { detail: updated }));
     }

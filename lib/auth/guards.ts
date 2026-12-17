@@ -1,14 +1,8 @@
 import { redirect } from "next/navigation";
+import { sanitizeRedirectTo } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
 
-function sanitizeRedirect(path: string, fallback = '/apps'): string {
-    if (!path || typeof path !== 'string') return fallback;
-    const trimmed = path.trim();
-    return trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')
-        ? trimmed
-        : fallback;
-}
 
 /**
  * Redirects the user to the specified path if they are already authenticated.
@@ -19,7 +13,7 @@ export async function redirectIfAuthenticated(path: string = '/apps'): Promise<v
     const { data } = await supabase.auth.getUser();
 
     if (data?.user) {
-        redirect(sanitizeRedirect(path));
+        redirect(sanitizeRedirectTo(path, '/apps'));
     }
 }
 
@@ -32,7 +26,7 @@ export async function redirectIfNotAuthenticated(path: string = '/login'): Promi
     const { data } = await supabase.auth.getUser();
 
     if (!data?.user) {
-        redirect(path);
+        redirect(sanitizeRedirectTo(path, '/login'));
     }
 
     return data.user;

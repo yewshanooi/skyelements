@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { AllMiniAppsGrid, MiniAppsLanding } from "./mini-apps-grid";
+import { redirect } from "next/navigation";
+import { AllMiniAppsGrid } from "./mini-apps-grid";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -13,5 +14,9 @@ export default async function AppsPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  return user ? <AllMiniAppsGrid /> : <MiniAppsLanding />;
+  if (!user) {
+    redirect("/");
+  }
+
+  return <AllMiniAppsGrid />;
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Turnstile } from '@marsidev/react-turnstile';
-import { useActionState, useState, useEffect } from "react";
+import { useActionState, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,9 +38,6 @@ export function AuthCard({
   const [resetState, resetAction] = useActionState(resetPassword, null);
   const [captchaToken, setCaptchaToken] = useState<string | undefined>();
 
-  useEffect(() => {
-    setModeState(defaultMode);
-  }, [defaultMode]);
 
   const setMode = (newMode: AuthMode) => {
     setModeState(newMode);

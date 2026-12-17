@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { redirectIfAuthenticated, redirectIfNotAuthenticated } from "@/lib/auth/guards";
+import { sanitizeRedirectTo } from "@/lib/auth/redirect";
 
 const VALID_AUTH_MODES = ["login", "signup", "forgot-password", "reset-password"] as const;
 type AuthMode = typeof VALID_AUTH_MODES[number];
@@ -56,11 +57,11 @@ export default async function AuthModePage({
   }
 
   const { redirectTo } = await searchParams;
-  const targetRedirect = redirectTo || "/apps";
+  const targetRedirect = sanitizeRedirectTo(redirectTo, "/apps");
 
   if (mode === "login" || mode === "signup") {
     await redirectIfAuthenticated(targetRedirect);
-    const redirectQuery = redirectTo ? `&redirectTo=${encodeURIComponent(redirectTo)}` : "";
+    const redirectQuery = `&redirectTo=${encodeURIComponent(targetRedirect)}`;
     redirect(`/?auth=${mode}${redirectQuery}`);
   }
 

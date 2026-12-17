@@ -40,20 +40,10 @@ interface NavigationBarProps {
 
 export function NavigationBar({ forceShow = false, user: initialUser }: NavigationBarProps = {}) {
   const { user: contextUser, signOut } = useAuthModal()
+  const currentUser = initialUser !== undefined ? initialUser : contextUser
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
-  const [currentUser, setCurrentUser] = React.useState<UserProfile | null>(
-    initialUser !== undefined ? initialUser : (contextUser ?? null)
-  )
   const pathname = usePathname()
-
-  React.useEffect(() => {
-    if (initialUser !== undefined) {
-      setCurrentUser(initialUser)
-      return
-    }
-    setCurrentUser(contextUser)
-  }, [initialUser, contextUser])
 
   useBodyScrollLock(mobileMenuOpen)
 
@@ -138,13 +128,6 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
                   </NavigationMenuContent>
                 </NavigationMenuItem>
 
-                <NavigationMenuItem>
-                  <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
-                    <Link href="/apps">
-                      Mini Apps
-                    </Link>
-                  </NavigationMenuLink>
-                </NavigationMenuItem>
 
                 <NavigationMenuItem>
                   <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
@@ -264,14 +247,7 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
                   </AccordionItem>
                 </Accordion>
 
-                <Link
-                  href="/apps"
-                  className="text-2xl font-medium transition-colors"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Mini Apps
-                </Link>
-                
+
                 <Link href="/branding" className="text-2xl font-medium transition-colors" onClick={() => setMobileMenuOpen(false)}>
                   Branding
                 </Link>
@@ -338,7 +314,6 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
           user={currentUser}
           signout={signOut}
           onProfileUpdated={(updated) => {
-            setCurrentUser(updated);
             if (typeof window !== "undefined") {
               window.dispatchEvent(new CustomEvent("skyelements:profile-updated", { detail: updated }));
             }

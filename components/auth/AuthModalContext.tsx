@@ -6,6 +6,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
   Suspense,
 } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -13,6 +14,7 @@ import { AuthDialog } from './AuthDialog';
 import type { AuthMode } from './AuthCard';
 import { createClient } from '@/lib/supabase/client';
 import { getUserProfile, type UserProfile } from '@/lib/profile';
+import { sanitizeRedirectTo } from '@/lib/auth/redirect';
 import { signout as authSignout } from '@/lib/actions/auth';
 
 interface AuthModalContextType {
@@ -55,7 +57,7 @@ function AuthModalUrlSync({
       return;
     }
 
-    const redirectTo = searchParams.get('redirectTo') || undefined;
+    const redirectTo = sanitizeRedirectTo(searchParams.get('redirectTo')) ?? undefined;
 
     // While user authentication state is loading, wait before resolving
     if (isLoadingUser) {
@@ -64,13 +66,7 @@ function AuthModalUrlSync({
 
     // If user is already authenticated and visiting a guest auth mode
     if (user && (auth === 'login' || auth === 'signup' || auth === 'forgot-password')) {
-      const safeRedirect =
-        redirectTo &&
-        redirectTo.startsWith('/') &&
-        !redirectTo.startsWith('//') &&
-        !redirectTo.startsWith('/\\')
-          ? redirectTo
-          : undefined;
+      const safeRedirect = sanitizeRedirectTo(redirectTo);
 
       // Clean query parameters from URL
       if (typeof window !== 'undefined') {
@@ -125,22 +121,28 @@ export function AuthModalProvider({
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setModeState] = useState<AuthMode>('login');
+  const modeRef = useRef<AuthMode>('login');
   const [redirectTo, setRedirectTo] = useState('/apps');
   const [user, setUser] = useState<UserProfile | null>(initialUser ?? null);
   const [isLoadingUser, setIsLoadingUser] = useState(initialUser === undefined);
 
-  useEffect(() => {
-    if (initialUser !== undefined) {
-      setUser(initialUser);
-      setIsLoadingUser(false);
+  const updateMode = useCallback((nextMode: AuthMode) => {
+    modeRef.current = nextMode;
+    setModeState(nextMode);
+  }, []);
+
+  const updateUser = useCallback((nextUser: UserProfile | null) => {
+    setUser(nextUser);
+    if (nextUser && modeRef.current !== 'reset-password') {
+      setIsOpen(false);
     }
-  }, [initialUser]);
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user: authUser } }) => {
       if (authUser) {
-        setUser(getUserProfile(authUser));
+        updateUser(getUserProfile(authUser));
       } else {
         setUser(null);
       }
@@ -151,7 +153,7 @@ export function AuthModalProvider({
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
-        setUser(getUserProfile(session.user));
+        updateUser(getUserProfile(session.user));
       } else {
         setUser(null);
       }
@@ -161,7 +163,7 @@ export function AuthModalProvider({
     const handleCustomProfileUpdate = (e: Event) => {
       const customEvent = e as CustomEvent<UserProfile>;
       if (customEvent.detail) {
-        setUser(customEvent.detail);
+        updateUser(customEvent.detail);
       }
     };
 
@@ -171,20 +173,14 @@ export function AuthModalProvider({
       subscription.unsubscribe();
       window.removeEventListener('skyelements:profile-updated', handleCustomProfileUpdate);
     };
-  }, []);
+  }, [updateUser]);
 
   const openAuth = useCallback(async (newMode: AuthMode = 'login', newRedirectTo: string = '/apps') => {
+    const safeRedirectTo = sanitizeRedirectTo(newRedirectTo, '/apps');
     if (user && (newMode === 'login' || newMode === 'signup' || newMode === 'forgot-password')) {
-      const safeRedirect =
-        newRedirectTo &&
-        newRedirectTo.startsWith('/') &&
-        !newRedirectTo.startsWith('//') &&
-        !newRedirectTo.startsWith('/\\')
-          ? newRedirectTo
-          : undefined;
 
-      if (safeRedirect && typeof window !== 'undefined' && safeRedirect !== window.location.pathname) {
-        router.push(safeRedirect);
+      if (typeof window !== 'undefined' && safeRedirectTo !== window.location.pathname) {
+        router.push(safeRedirectTo);
       }
       return;
     }
@@ -198,8 +194,8 @@ export function AuthModalProvider({
       }
     }
 
-    setModeState(targetMode);
-    setRedirectTo(newRedirectTo);
+    updateMode(targetMode);
+    setRedirectTo(safeRedirectTo);
     setIsOpen(true);
 
     if (typeof window !== 'undefined') {
@@ -208,14 +204,14 @@ export function AuthModalProvider({
       if (url.hash === '#explore') {
         url.hash = '';
       }
-      if (newRedirectTo && newRedirectTo !== '/apps') {
-        url.searchParams.set('redirectTo', newRedirectTo);
+      if (safeRedirectTo !== '/apps') {
+        url.searchParams.set('redirectTo', safeRedirectTo);
       } else {
         url.searchParams.delete('redirectTo');
       }
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
-  }, [user, router]);
+  }, [user, router, updateMode]);
 
   const closeAuth = useCallback(() => {
     setIsOpen(false);
@@ -242,19 +238,12 @@ export function AuthModalProvider({
     if (user && (urlMode === 'login' || urlMode === 'signup' || urlMode === 'forgot-password')) {
       return;
     }
-    setModeState(urlMode);
+    updateMode(urlMode);
     if (urlRedirectTo) {
-      setRedirectTo(urlRedirectTo);
+      setRedirectTo(sanitizeRedirectTo(urlRedirectTo, '/apps'));
     }
     setIsOpen(true);
-  }, [user]);
-
-  // Automatically close guest auth dialog if user session is active
-  useEffect(() => {
-    if (user && isOpen && mode !== 'reset-password') {
-      closeAuth();
-    }
-  }, [user, isOpen, mode, closeAuth]);
+  }, [user, updateMode]);
 
   const handleModeChange = useCallback(async (newMode: AuthMode) => {
     let targetMode = newMode;
@@ -266,7 +255,7 @@ export function AuthModalProvider({
       }
     }
 
-    setModeState(targetMode);
+    updateMode(targetMode);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       if (url.searchParams.has('auth')) {
@@ -274,7 +263,7 @@ export function AuthModalProvider({
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
     }
-  }, []);
+  }, [updateMode]);
 
   const requireAuth = useCallback(
     (e?: React.MouseEvent, targetRedirectTo: string = '/apps'): boolean => {
@@ -289,7 +278,7 @@ export function AuthModalProvider({
         supabase.auth.getUser().then(({ data: { user: authUser } }) => {
           if (authUser) {
             const profile = getUserProfile(authUser);
-            setUser(profile);
+            updateUser(profile);
             router.push(targetRedirectTo);
           } else {
             setUser(null);
@@ -301,7 +290,7 @@ export function AuthModalProvider({
       openAuth('login', targetRedirectTo);
       return false;
     },
-    [user, isLoadingUser, openAuth, router]
+    [user, isLoadingUser, openAuth, router, updateUser]
   );
 
   const signOut = useCallback(async () => {
@@ -320,9 +309,9 @@ export function AuthModalProvider({
 
     setUser(null);
     if (typeof window !== "undefined") {
-      window.location.href = "/";
+      router.replace("/");
     }
-  }, []);
+  }, [router]);
 
   return (
     <AuthModalContext.Provider

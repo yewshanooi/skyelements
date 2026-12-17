@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeRedirectTo } from "@/lib/auth/redirect";
 import { redirect } from "next/navigation";
 
 type ActionState = {
@@ -8,13 +9,6 @@ type ActionState = {
     success?: boolean;
 }
 
-function sanitizeRedirectTo(value: string, fallback = '/apps'): string {
-    if (!value || typeof value !== 'string') return fallback;
-    const trimmed = value.trim();
-    return trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')
-        ? trimmed
-        : fallback;
-}
 
 function validatePassword(password: string): string | null {
     if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
@@ -29,7 +23,7 @@ export async function login(prevState: ActionState | null, formData: FormData): 
     const email = String(formData.get('email') || '');
     const password = String(formData.get('password') || '');
     const captchaToken = String(formData.get('captchaToken') || '');
-    const redirectTo = sanitizeRedirectTo(String(formData.get('redirectTo') || '/apps'));
+    const redirectTo = sanitizeRedirectTo(formData.get('redirectTo'), '/apps');
     
     const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } });
 
@@ -47,7 +41,7 @@ export async function signup(prevState: ActionState | null, formData: FormData):
     const password = String(formData.get('password') || '');
     const captchaToken = String(formData.get('captchaToken') || '');
     const displayName = String(formData.get('displayName') || '').trim();
-    const redirectTo = sanitizeRedirectTo(String(formData.get('redirectTo') || '/apps'));
+    const redirectTo = sanitizeRedirectTo(formData.get('redirectTo'), '/apps');
 
     if (!displayName) {
         return { error: 'Name is required.' };
@@ -128,14 +122,15 @@ export async function signout() {
     redirect('/');
 }
 
-async function signInWithOAuthProvider(provider: 'google' | 'notion', redirectTo: string = '/apps') {
+async function signInWithOAuthProvider(provider: 'google' | 'notion', redirectTo: unknown = '/apps') {
     const supabase = await createClient();
+    const safeRedirectTo = sanitizeRedirectTo(redirectTo, '/apps');
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || '';
 
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-            redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(redirectTo)}`,
+            redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeRedirectTo)}`,
         },
     });
 
@@ -150,11 +145,9 @@ async function signInWithOAuthProvider(provider: 'google' | 'notion', redirectTo
 }
 
 export async function signInWithGoogle(formData?: FormData) {
-    const redirectTo = formData?.get('redirectTo')?.toString() || '/apps';
-    return signInWithOAuthProvider('google', redirectTo);
+    return signInWithOAuthProvider('google', formData?.get('redirectTo'));
 }
 
 export async function signInWithNotion(formData?: FormData) {
-    const redirectTo = formData?.get('redirectTo')?.toString() || '/apps';
-    return signInWithOAuthProvider('notion', redirectTo);
+    return signInWithOAuthProvider('notion', formData?.get('redirectTo'));
 }

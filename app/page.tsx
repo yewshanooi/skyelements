@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { ExploreAppsButton } from "@/components/explore-apps-button";
+import { MiniAppsLanding } from "@/app/apps/mini-apps-grid";
+import { sanitizeRedirectTo } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -24,13 +25,7 @@ export default async function Page({
     } = await supabase.auth.getUser();
 
     if (user) {
-      const safeRedirect =
-        redirectTo &&
-        redirectTo.startsWith("/") &&
-        !redirectTo.startsWith("//") &&
-        !redirectTo.startsWith("/\\")
-          ? redirectTo
-          : null;
+      const safeRedirect = sanitizeRedirectTo(redirectTo);
 
       if (safeRedirect && safeRedirect !== "/") {
         redirect(safeRedirect);
@@ -39,20 +34,5 @@ export default async function Page({
       }
     }
   }
-  return (
-    <main className="flex flex-1 flex-col items-center justify-start p-8 pt-16 lg:pt-24">
-      <div className="flex flex-col gap-4">
-        <h1 className="scroll-m-20 text-3xl text-center font-semibold text-balance">
-          Home of everything elements
-        </h1>
-        <p className="text-muted-foreground text-center text-l max-w-2xl">
-          Explore mini apps to improve your productivity.
-        </p>
-
-        <div className="flex justify-center mt-4">
-          <ExploreAppsButton />
-        </div>
-      </div>
-    </main>
-  );
+  return <MiniAppsLanding />;
 }
