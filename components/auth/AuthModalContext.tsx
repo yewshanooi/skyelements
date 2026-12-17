@@ -205,8 +205,13 @@ export function AuthModalProvider({
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('auth', targetMode);
+      if (url.hash === '#explore') {
+        url.hash = '';
+      }
       if (newRedirectTo && newRedirectTo !== '/apps') {
         url.searchParams.set('redirectTo', newRedirectTo);
+      } else {
+        url.searchParams.delete('redirectTo');
       }
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }

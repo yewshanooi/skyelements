@@ -34,8 +34,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const pathname = request.nextUrl.pathname;
   const isProtectedMiniApp =
-    pathname === "/apps" ||
-    pathname.startsWith("/apps/") ||
     pathname === "/notes" ||
     pathname.startsWith("/notes/") ||
     pathname === "/sales" ||

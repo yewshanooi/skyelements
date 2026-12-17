@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, ChevronsUpDown, Sparkles } from "lucide-react";
+import { BarChart3, FileText, LayoutGrid, ChevronsUpDown, Sparkles } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,13 +21,36 @@ type AppItem = {
   id: string;
   name: string;
   href: string;
-  emoji?: string;
   icon?: (className?: string) => React.ReactNode;
 };
 
 const APPS: AppItem[] = [
-  { id: "sales", name: "Sales Dashboard", emoji: "📊", href: "/sales" },
-  { id: "notes", name: "Notes", emoji: "📝", href: "/notes" },
+  {
+    id: "sales",
+    name: "Sales Dashboard",
+    icon: (className) => (
+      <BarChart3
+        className={cn(
+          "w-3.5 h-3.5 !text-sky-600 dark:!text-sky-400 !stroke-sky-600 dark:!stroke-sky-400 group-focus/dropdown-menu-item:!text-sky-600 dark:group-focus/dropdown-menu-item:!text-sky-400 group-hover/dropdown-menu-item:!text-sky-600 dark:group-hover/dropdown-menu-item:!text-sky-400 group-focus/dropdown-menu-item:!stroke-sky-600 dark:group-focus/dropdown-menu-item:!stroke-sky-400 group-hover/dropdown-menu-item:!stroke-sky-600 dark:group-hover/dropdown-menu-item:!stroke-sky-400 shrink-0",
+          className
+        )}
+      />
+    ),
+    href: "/sales",
+  },
+  {
+    id: "notes",
+    name: "Notes",
+    icon: (className) => (
+      <FileText
+        className={cn(
+          "w-3.5 h-3.5 !text-amber-600 dark:!text-amber-400 !stroke-amber-600 dark:!stroke-amber-400 group-focus/dropdown-menu-item:!text-amber-600 dark:group-focus/dropdown-menu-item:!text-amber-400 group-hover/dropdown-menu-item:!text-amber-600 dark:group-hover/dropdown-menu-item:!text-amber-400 group-focus/dropdown-menu-item:!stroke-amber-600 dark:group-focus/dropdown-menu-item:!stroke-amber-400 group-hover/dropdown-menu-item:!text-amber-600 dark:group-hover/dropdown-menu-item:!text-amber-400 group-focus/dropdown-menu-item:!stroke-amber-600 dark:group-focus/dropdown-menu-item:!stroke-amber-400 shrink-0",
+          className
+        )}
+      />
+    ),
+    href: "/notes",
+  },
   {
     id: "skye",
     name: "Skye",
@@ -118,7 +141,7 @@ export function MiniAppHeader({
                 {activeApp ? (
                   <>
                     <span className="flex items-center justify-center w-4 h-4 shrink-0 text-sm select-none leading-none">
-                      {activeApp.icon ? activeApp.icon("w-3.5 h-3.5") : activeApp.emoji}
+                      {activeApp.icon?.("w-3.5 h-3.5")}
                     </span>
                     <span className="text-sm sm:text-base font-semibold tracking-tight text-foreground truncate">
                       {activeApp.name}
@@ -150,7 +173,7 @@ export function MiniAppHeader({
                         app.id === "skye" && "text-purple-600 dark:text-purple-400"
                       )}
                     >
-                      {app.icon ? app.icon("w-3.5 h-3.5") : app.emoji}
+                      {app.icon?.("w-3.5 h-3.5")}
                     </span>
                     <span className="flex-1">{app.name}</span>
                   </Link>

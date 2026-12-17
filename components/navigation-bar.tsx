@@ -39,7 +39,7 @@ interface NavigationBarProps {
 }
 
 export function NavigationBar({ forceShow = false, user: initialUser }: NavigationBarProps = {}) {
-  const { requireAuth, user: contextUser, signOut } = useAuthModal()
+  const { user: contextUser, signOut } = useAuthModal()
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [currentUser, setCurrentUser] = React.useState<UserProfile | null>(
@@ -72,8 +72,7 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
   // Hide navigation bar on mini-apps routes (unless forceShow is explicitly true)
   if (
     !forceShow &&
-    (pathname === "/apps" ||
-      pathname === "/notes" ||
+    (pathname === "/notes" ||
       pathname?.startsWith("/notes/") ||
       pathname === "/sales" ||
       pathname?.startsWith("/sales/") ||
@@ -84,7 +83,9 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
   }
 
   return (
-    <div className="sticky top-4 z-40 flex justify-center px-4 w-full">
+    <>
+      <div className="h-[76px] lg:hidden" aria-hidden="true" />
+      <div className="fixed top-4 z-40 flex w-full justify-center px-4 lg:sticky">
       <div className="bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-gray-200/20 rounded-xl shadow-xs px-6 py-3 w-full max-w-7xl pointer-events-auto">
         {/* Desktop Navigation */}
         <div className="hidden lg:grid grid-cols-3 items-center gap-8">
@@ -139,12 +140,7 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
 
                 <NavigationMenuItem>
                   <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
-                    <Link
-                      href="/apps"
-                      onClick={(e) => {
-                        if (!requireAuth(e, "/apps")) return;
-                      }}
-                    >
+                    <Link href="/apps">
                       Mini Apps
                     </Link>
                   </NavigationMenuLink>
@@ -224,12 +220,12 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
               side="top" 
               showCloseButton={false}
               hideOverlay
-              className="h-dvh w-screen max-w-none flex flex-col border-none rounded-none m-0 p-0 pb-8 bg-background fixed inset-0 z-30 pt-24 duration-200 ease-in-out data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+              className="fixed inset-x-0 top-32 bottom-0 z-30 m-0 flex h-auto w-screen max-w-none flex-col rounded-none border-none bg-background p-0 pb-8 pt-4 duration-200 ease-in-out data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
             >
               <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
               <SheetDescription className="sr-only">Access all sections of the site.</SheetDescription>
 
-              <div className="w-full max-w-[280px] mx-auto flex-1 min-h-0 flex flex-col gap-6 overflow-y-auto overflow-x-hidden scrollbar-thin text-left px-4">
+              <div className="w-full max-w-[280px] mx-auto flex-1 min-h-0 flex flex-col gap-6 overflow-y-auto overflow-x-hidden scrollbar-thin text-left px-4 pt-24">
                 <Link href="/" className="text-2xl font-medium transition-colors" onClick={() => setMobileMenuOpen(false)}>
                   Home
                 </Link>
@@ -271,13 +267,7 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
                 <Link
                   href="/apps"
                   className="text-2xl font-medium transition-colors"
-                  onClick={(e) => {
-                    if (!requireAuth(e, "/apps")) {
-                      setMobileMenuOpen(false);
-                      return;
-                    }
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={() => setMobileMenuOpen(false)}
                 >
                   Mini Apps
                 </Link>
@@ -355,7 +345,8 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
           }}
         />
       )}
-    </div>
+      </div>
+    </>
   )
 }
 
