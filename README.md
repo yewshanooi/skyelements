@@ -11,7 +11,7 @@
 Use Node.js 24.x and Bun. Install with `bun install --frozen-lockfile`, configure
 `.env.local` using `.env.example`, then run `bun run dev`.
 
-Run `bun run lint`, `bunx tsc --noEmit` and `bun run build` before shipping.
+Run `bun run test`, `bun run lint`, `bunx tsc --noEmit` and `bun run build` before shipping.
 Use `bun run start` to check the production build locally.
 
 ## Code map

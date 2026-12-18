@@ -6,7 +6,7 @@ import { isViewMode } from "@/sales/types";
 import { fetchSalesAction } from "@/sales/services/salesActions";
 import { fetchOptionsAction } from "@/sales/services/optionsActions";
 import { fetchSettingsAction } from "@/sales/services/settingsActions";
-import { getPacificCalendarDate } from "@/sales/lib/dateUtils";
+import { getPacificCalendarDate } from "@/lib/ai/models";
 
 
 export const metadata: Metadata = {

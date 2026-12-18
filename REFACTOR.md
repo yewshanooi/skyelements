@@ -1,17 +1,19 @@
 # SkyElements refactor tracker
 
-**Status** — Consolidation implemented in the working tree based on `b099177`. Signed-in browser verification and additional lint work remain open.
+**Status** — The initial cleanup is committed at `7629aa5`. The follow-up changes are in the working tree. Automated checks are green. Live signed-in workflows still need verification.
 
 ## Results
 
 | Measure | Before | After |
 | --- | ---: | ---: |
-| Project files (after count includes tracker) | 282 | 263 |
-| TypeScript and TSX modules | 221 | 201 |
+| Project files (after count includes tracker) | 282 | 262 |
+| TypeScript and TSX modules | 221 | 199 |
 | Direct dependencies removed / added | — | 10 / 1 |
 | Directories retired | — | 9 |
+| ESLint errors | 62 | 0 |
+| ESLint warnings | 38 | 0 |
 
-Counts include untracked source files and exclude ignored files. The final import trace reached all 201 TypeScript modules. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
+Counts include untracked source files and exclude ignored files. The final import trace reached all 199 TypeScript modules. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
 
 Reduce the number of places a developer needs to look for one feature. Remove confirmed dead code, consolidate duplicate behavior, and preserve existing URLs, stored data, permissions and user workflows. Track each batch here through verification and rollback.
 
@@ -71,8 +73,8 @@ The import trace confirmed that the following modules were outside the active gr
 | [ ] Settings and profile | Check the shared 80-character name limit in the form and server action. The existing custom instruction limits differ between the form (1,000) and action (4,000). Preserve those until product behavior is decided. |
 | [ ] Skye and Notes | Verify both sidebar variants, pin order, deletion confirmation, message scrolling, attachment uploads and saved editor content. |
 | [ ] Sales | Exercise the two calendars and all three table pickers. Check outside clicks, Escape, narrow viewports, chart refresh, map actions, formulas and PDF output. |
-| [ ] Other routes | Check mobile navigation, branding downloads, image rendering and copy actions. |
-| [ ] Shared code | Address remaining React effect and TypeScript lint findings in focused follow-up changes. |
+| [ ] Other routes | The public routes, media kit link and Sodium copy action passed in Edge. Check visual layout and image sizing on physical devices. |
+| [x] Shared code | ESLint with zero warnings allowed, TypeScript and regression tests pass. |
 
 ### 5. Finish cleanup
 
@@ -86,6 +88,7 @@ The import trace confirmed that the following modules were outside the active gr
 Run from the repository root before changes and after each batch.
 
 ```powershell
+bun run test
 bun run lint
 bunx tsc --noEmit
 bun run build
@@ -93,7 +96,7 @@ git diff --check
 git status --short
 ```
 
-There is no test script in `package.json`. Run `bun run start` after a successful build. Use disposable test data for the affected checks in each batch and cover all rows before closing the refactor.
+The Bun suite in `lib/regression.test.mjs` covers shared ordering, Pacific day boundaries, filter URLs, calendar dates and profit calculations. Run `bun run start` after a successful build. Use disposable test data for the affected checks in each batch and cover all rows before closing the refactor.
 
 | Area | Expected result |
 | --- | --- |
@@ -103,7 +106,7 @@ There is no test script in `package.json`. Run `bun run start` after a successfu
 | Sales | Create and edit a test sale. Filters, formulas and totals agree across relevant views. Check table, chart, map, kanban, timeline and invoice PDF output. |
 | Public routes | Follow navigation links on mobile and desktop. Confirm branding downloads, images and copy buttons work. |
 
-The current work is uncommitted. Review tracked changes and new files together. After committing a batch, use `git revert <commit>` to reverse it if needed, then rerun the failing check. Keep unrelated changes intact. Any required database change gets a new migration and its own recovery plan.
+Only the follow-up batch is uncommitted. Review tracked changes and new files together. After committing a batch, use `git revert <commit>` to reverse it if needed, then rerun the failing check. Keep unrelated changes intact. Any required database change gets a new migration and its own recovery plan.
 
 ## Change log
 
@@ -116,5 +119,14 @@ The current work is uncommitted. Review tracked changes and new files together. 
 | Dependencies | Removed seven standalone Radix declarations, Lodash, its types and direct html2canvas. Use the existing Radix package and declare KaTeX directly for its CSS. | Updated `bun.lock`. Clean frozen install and Node 24 production build passed with placeholder Supabase settings. |
 | Assets and data | Retained all assets, database history, route files and Supabase client boundaries. | Filename search and signed-out route checks. |
 | Navigation and profile | The Apps grid and header use `components/mini-apps.tsx`. One layout selects the active route. Settings and its server action share the name limit. | Kept existing app names, paths and profile authorization. |
-| Final workspace checks | Node 24.24.0, Bun 1.4.5. Rebuilt the generated Turbopack cache after the dependency refresh. | TypeScript, production build and whitespace checks passed. ESLint still reports 30 errors and 29 warnings, down from 62 and 38. |
+| Initial workspace checks | Node 24.24.0, Bun 1.4.5. Rebuilt the generated Turbopack cache after the dependency refresh. | TypeScript, production build and whitespace checks passed. ESLint still reports 30 errors and 29 warnings, down from 62 and 38. |
 | Signed-out smoke test | Requested `/`, `/apps`, `/branding`, `/commands`, `/credits`, `/policies`, `/sodium`, `/sales`, `/notes`, `/skye` and the logo. | All returned HTTP 200. Notes and Skye included login redirect markers. No signed-in data was modified. |
+
+## Follow-up after `7629aa5`
+
+- Notes now uses the active note for its breadcrumb, loads a new draft per note and keeps a failed request from opening a blank editable document. The editor uses one image dialog. Removed the unused invariant and browser-detection files.
+- Skye and Notes share one delayed loading bar. Skye ignores obsolete chat requests. AI tools use the SDK types. Settings and Sales use the same Pacific date calculation.
+- Sales uses the current route for view selection. Pending searches are canceled when navigation or filter changes supersede them. Mobile taps and drags use the tab as the pointer capture target. Invoice previews reset per document.
+- Verification used Node 24.24.0 and Bun 1.4.5. Five automated tests passed with 19 assertions. No lint rules were disabled.
+- Temporary headless Edge fixtures verified note title and serialized content saves, Markdown loading, stale chat responses, calendar navigation, picker dismissal, Sales search, tab clicks, dragging and Back navigation. The fixtures used local substitutes for data services.
+- Production checks covered 11 signed-out routes in Edge, including login redirects, a media kit link check and the Sodium copy action with a simulated clipboard. Real account writes, AI calls, file uploads and invoice printing remain unverified.

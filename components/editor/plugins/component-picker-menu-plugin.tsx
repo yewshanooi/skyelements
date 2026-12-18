@@ -104,17 +104,17 @@ export function ComponentPickerMenuPlugin({
       return baseOptions
     }
 
-    const regex = new RegExp(queryString, "i")
+    const query = queryString.toLowerCase()
 
     return [
       ...(dynamicOptionsFn?.({ queryString }) || []),
       ...baseOptions.filter(
         (option) =>
-          regex.test(option.title) ||
-          option.keywords.some((keyword) => regex.test(keyword))
+          option.title.toLowerCase().includes(query) ||
+          option.keywords.some((keyword) => keyword.toLowerCase().includes(query))
       ),
     ]
-  }, [editor, queryString, showModal])
+  }, [baseOptions, dynamicOptionsFn, queryString])
 
   const onSelectOption = useCallback(
     (
@@ -129,7 +129,7 @@ export function ComponentPickerMenuPlugin({
         closeMenu()
       })
     },
-    [editor]
+    [editor, showModal]
   )
 
   return (

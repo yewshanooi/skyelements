@@ -67,6 +67,7 @@ import { deleteAllAiChats as apiDeleteAllChats, getAiDailyUsage as apiGetAiDaily
 import { deleteAllNotes as apiDeleteAllNotes } from "@/app/notes/note-actions"
 import {
   AI_DAILY_REQUEST_LIMITS,
+  getNextPacificMidnight,
   AI_USAGE_UPDATED_EVENT,
   type AiDailyUsage,
   type AiModelId,
@@ -147,37 +148,6 @@ async function deletePreviousAvatar(
     const { error } = await supabase.storage.from("avatars").remove([previousPath])
     if (error) console.error("Failed to remove previous avatar:", error)
   }
-}
-
-const PACIFIC_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Los_Angeles",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-})
-
-function getPacificDateKey(date: Date): string {
-  const parts = PACIFIC_DATE_FORMATTER.formatToParts(date)
-  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? ""
-  return `${part("year")}-${part("month")}-${part("day")}`
-}
-
-function getNextPacificMidnight(from: Date): number {
-  const today = getPacificDateKey(from)
-  let lower = from.getTime()
-  let upper = lower + 36 * 60 * 60 * 1000
-
-  while (getPacificDateKey(new Date(upper)) === today) {
-    upper += 12 * 60 * 60 * 1000
-  }
-
-  while (upper - lower > 1) {
-    const middle = Math.floor((lower + upper) / 2)
-    if (getPacificDateKey(new Date(middle)) === today) lower = middle
-    else upper = middle
-  }
-
-  return upper
 }
 
 function formatResetCountdown(resetAt: number, now: number): string {

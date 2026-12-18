@@ -29,7 +29,7 @@ import {
   KEY_ARROW_UP_COMMAND,
   LexicalEditor,
 } from "lexical"
-import type { ElementNode, LexicalCommand, LexicalNode, NodeKey } from "lexical"
+import type { LexicalCommand, NodeKey } from "lexical"
 
 import {
   $createLayoutContainerNode,

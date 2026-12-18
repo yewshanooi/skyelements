@@ -21,18 +21,12 @@ export interface AiAttachment {
   signedFileUrl?: string | null;
 }
 
-export interface AiToolCallRecord {
-  name: string;
-  args: Record<string, unknown>;
-  result?: unknown;
-}
-
 export interface AiMessage {
   id: string;
   chat_id: string;
   role: AiRole;
   content: string;
-  tool_calls?: AiToolCallRecord[] | null;
+  tool_calls?: AiToolResult[] | null;
   created_at: string;
 }
 

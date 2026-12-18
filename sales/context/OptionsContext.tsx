@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -71,7 +72,7 @@ export function OptionsProvider({
 }) {
   const [options, setOptions] = useState<SalesOption[]>(initialOptions);
   const optionsRef = useRef<SalesOption[]>(initialOptions);
-  optionsRef.current = options;
+  useLayoutEffect(() => { optionsRef.current = options; }, [options]);
   const renameListenersRef = useRef<Set<RenameListener>>(new Set());
   // Counts in-flight local mutations so a refetch never overwrites an optimistic state mid-write.
   const pendingMutationsRef = useRef(0);

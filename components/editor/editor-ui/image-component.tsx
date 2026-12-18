@@ -1,5 +1,5 @@
 import * as React from "react"
-import { JSX, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { JSX, useCallback, useEffect, useRef, useState } from "react"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable"
 import { useLexicalNodeSelection } from "@lexical/react/useLexicalNodeSelection"
@@ -25,30 +25,12 @@ import {
   SELECTION_CHANGE_COMMAND,
 } from "lexical"
 
-// import brokenImage from '@/registry/new-york-v4/editor/images/image-broken.svg';
+import NextImage from "next/image"
 import { ImageResizer } from "@/components/editor/editor-ui/image-resizer"
 import { $isImageNode } from "@/components/editor/nodes/image-node"
 
-const imageCache = new Set()
-
 export const RIGHT_CLICK_IMAGE_COMMAND: LexicalCommand<MouseEvent> =
   createCommand("RIGHT_CLICK_IMAGE_COMMAND")
-
-function useSuspenseImage(src: string) {
-  if (!imageCache.has(src)) {
-    throw new Promise((resolve) => {
-      const img = new Image()
-      img.src = src
-      img.onload = () => {
-        imageCache.add(src)
-        resolve(null)
-      }
-      img.onerror = () => {
-        imageCache.add(src)
-      }
-    })
-  }
-}
 
 function LazyImage({
   altText,
@@ -69,33 +51,21 @@ function LazyImage({
   width: "inherit" | number
   onError: () => void
 }): JSX.Element {
-  useSuspenseImage(src)
   return (
-    <img
+    <NextImage
+      unoptimized
+      width={typeof width === "number" ? width : 0}
+      height={typeof height === "number" ? height : 0}
       className={className || undefined}
       src={src}
       alt={altText}
       ref={imageRef}
       style={{
-        height,
+        height: height === "inherit" ? "auto" : height,
         maxWidth,
-        width,
+        width: width === "inherit" ? "auto" : width,
       }}
       onError={onError}
-      draggable="false"
-    />
-  )
-}
-
-function BrokenImage(): JSX.Element {
-  return (
-    <img
-      src={""}
-      style={{
-        height: 200,
-        opacity: 0.2,
-        width: 200,
-      }}
       draggable="false"
     />
   )
@@ -314,39 +284,37 @@ export default function ImageComponent({
   const draggable = isSelected && $isNodeSelection(selection) && !isResizing
   const isFocused = (isSelected || isResizing) && isEditable
   return (
-    <Suspense fallback={null}>
-      <>
-        <div draggable={draggable}>
-          {isLoadError ? (
-            <BrokenImage />
-          ) : (
-            <LazyImage
-              className={`max-w-full cursor-default ${
-                isFocused
-                  ? `${$isNodeSelection(selection) ? "draggable cursor-grab active:cursor-grabbing" : ""} focused ring-primary ring-2 ring-offset-2`
-                  : null
-              }`}
-              src={src}
-              altText={altText}
-              imageRef={imageRef}
-              width={width}
-              height={height}
-              maxWidth={maxWidth}
-              onError={() => setIsLoadError(true)}
-            />
-          )}
-        </div>
-
-        {resizable && $isNodeSelection(selection) && isFocused && (
-          <ImageResizer
-            editor={editor}
+    <>
+      <div draggable={draggable}>
+        {isLoadError ? (
+          <span role="img" aria-label={altText || "Image unavailable"} className="text-muted-foreground">Image unavailable</span>
+        ) : (
+          <LazyImage
+            className={`max-w-full cursor-default ${
+              isFocused
+                ? `${$isNodeSelection(selection) ? "draggable cursor-grab active:cursor-grabbing" : ""} focused ring-primary ring-2 ring-offset-2`
+                : null
+            }`}
+            src={src}
+            altText={altText}
             imageRef={imageRef}
+            width={width}
+            height={height}
             maxWidth={maxWidth}
-            onResizeStart={onResizeStart}
-            onResizeEnd={onResizeEnd}
+            onError={() => setIsLoadError(true)}
           />
         )}
-      </>
-    </Suspense>
+      </div>
+
+      {resizable && $isNodeSelection(selection) && isFocused && (
+        <ImageResizer
+          editor={editor}
+          imageRef={imageRef}
+          maxWidth={maxWidth}
+          onResizeStart={onResizeStart}
+          onResizeEnd={onResizeEnd}
+        />
+      )}
+    </>
   )
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { sortByPinned } from "@/lib/utils";
-import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
+import { useState, useSyncExternalStore, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -109,7 +109,6 @@ import {
   getThinkingOptions,
   MODELS,
   THINKING_EFFORT_PREFERENCE_KEY,
-  isThinkingEffort,
   type ThinkingEffort,
 } from "@/lib/ai/models";
 import type { UserProfile } from "@/lib/profile";
@@ -440,7 +439,7 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
                 <Attachment key={ai} size="sm" className="w-60 max-w-full">
                   {isImg && att.fileUrl ? (
                     <AttachmentMedia variant="image">
-                      <img src={att.fileUrl} alt={att.fileName} />
+                      <Image unoptimized width={40} height={40} src={att.fileUrl} alt={att.fileName} />
                     </AttachmentMedia>
                   ) : (
                     <AttachmentMedia>
@@ -627,7 +626,7 @@ const InputArea = memo(function InputArea({
                   <Attachment key={att.id} size="sm" className="w-60 max-w-full" state={att.state}>
                     {isImg && att.previewUrl ? (
                       <AttachmentMedia variant="image">
-                        <img src={att.previewUrl} alt={att.fileName} />
+                        <Image unoptimized width={40} height={40} src={att.previewUrl} alt={att.fileName} />
                       </AttachmentMedia>
                     ) : (
                       <AttachmentMedia>
@@ -858,6 +857,12 @@ const InputArea = memo(function InputArea({
 // Main SkyeClient Component
 // ---------------------------------------------------------------------------
 
+const subscribeToVoiceSupport = () => () => {};
+function supportsVoiceInput() {
+  const browser = window as SpeechRecognitionWindow;
+  return Boolean(browser.SpeechRecognition || browser.webkitSpeechRecognition);
+}
+
 export interface SkyeClientProps {
   user: UserProfile;
   initialThinkingEffort?: ThinkingEffort | null;
@@ -866,12 +871,11 @@ export interface SkyeClientProps {
 export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const [chats, setChats] = useState<AiChat[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [greeting, setGreeting] = useState("");
+  const [greeting, setGreeting] = useState(greetings[0]);
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
-  const [showLoadingBar, setShowLoadingBar] = useState(false);
 
   // Derive active chat title directly
   const activeChat = useMemo(() => chats.find((c) => c.id === activeChatId), [chats, activeChatId]);
@@ -888,7 +892,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
   // Voice dictation
   const [isListening, setIsListening] = useState(false);
-  const [isVoiceInputSupported, setIsVoiceInputSupported] = useState(false);
+  const isVoiceInputSupported = useSyncExternalStore(subscribeToVoiceSupport, supportsVoiceInput, () => false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -899,7 +903,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const chatScrollContainerRef = useRef<HTMLDivElement>(null);
   const scrollToMessageIdRef = useRef<string | null>(null);
   const animateMessageScrollRef = useRef(false);
-  const isCreatingNewChatRef = useRef(false);
+  const chatRevision = useRef(0);
   const dragCounterRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -909,53 +913,29 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   }, [prompt, loading, pendingAttachments]);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    if (loadingMessages) {
-      timer = setTimeout(() => setShowLoadingBar(true), 250);
-    } else {
-      setShowLoadingBar(false);
-    }
-    return () => clearTimeout(timer);
-  }, [loadingMessages]);
-
-  // Load chats on mount
-  useEffect(() => {
-    setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
+    let active = true;
     listAiChats()
       .then((loadedChats) => {
+        if (!active) return;
+        setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
         setChats(loadedChats);
       })
       .catch(console.error);
+    return () => { active = false; };
   }, []);
 
-  // Check speech recognition support
+  // A chat created by the composer already has its optimistic messages.
   useEffect(() => {
-    const speechWindow = window as SpeechRecognitionWindow;
-    const isSupported = Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition);
-    setIsVoiceInputSupported(isSupported);
-  }, []);
-
-
-  // Load chat messages when activeChatId changes
-  useEffect(() => {
-    if (!activeChatId) {
-      setMessages([]);
-      return;
-    }
-
-    if (isCreatingNewChatRef.current) {
-      isCreatingNewChatRef.current = false;
-      return;
-    }
-
-    setLoadingMessages(true);
+    if (!activeChatId || !loadingMessages) return;
+    let active = true;
     getAiMessages(activeChatId)
       .then((msgs) => {
+        if (!active) return;
         const displayMsgs: DisplayMessage[] = msgs.map((m) => ({
           id: m.id,
           role: m.role,
           content: m.content,
-          toolResults: (m.tool_calls as unknown as AiToolResult[]) || undefined,
+          toolResults: m.tool_calls ?? undefined,
           attachments: (m.attachments || []).map((a) => ({
             fileUrl: a.signedFileUrl || a.file_url,
             fileName: a.file_name,
@@ -971,9 +951,10 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         console.error("Failed to load AI messages:", err);
       })
       .finally(() => {
-        setLoadingMessages(false);
+        if (active) setLoadingMessages(false);
       });
-  }, [activeChatId]);
+    return () => { active = false; };
+  }, [activeChatId, loadingMessages]);
 
   useEffect(() => {
     const targetId = scrollToMessageIdRef.current;
@@ -1002,6 +983,8 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const handleNewChat = useCallback(() => {
     scrollToMessageIdRef.current = null;
     animateMessageScrollRef.current = false;
+    chatRevision.current++;
+    setLoadingMessages(false);
     setActiveChatId(null);
     setMessages([]);
     setPrompt("");
@@ -1027,6 +1010,9 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     if (chatScrollContainerRef.current) {
       chatScrollContainerRef.current.scrollTop = 0;
     }
+    chatRevision.current++;
+    setMessages([]);
+    setLoadingMessages(true);
     setActiveChatId(chatId);
   }, [activeChatId]);
 
@@ -1317,7 +1303,8 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const handleSend = async () => {
     const textToSend = prompt.trim();
     if (!textToSend && pendingAttachments.length === 0) return;
-    if (loading) return;
+    if (loading || loadingMessages) return;
+    const revision = chatRevision.current;
 
     stopVoiceInput();
 
@@ -1335,11 +1322,10 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     try {
       let chatId = activeChatId;
       if (!chatId) {
-        isCreatingNewChatRef.current = true;
         const title = textToSend.slice(0, 36) || "New chat";
         const newChat = await createAiChat(title, selectedModel);
         chatId = newChat.id;
-        setActiveChatId(chatId);
+        if (revision === chatRevision.current) setActiveChatId(chatId);
         setChats((prev) => sortByPinned([newChat, ...prev]));
       }
 
@@ -1364,9 +1350,11 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         attachments: displayAttachments,
       };
 
-      scrollToMessageIdRef.current = optimisticUserMsg.id;
-      animateMessageScrollRef.current = true;
-      setMessages((prev) => [...prev, optimisticUserMsg]);
+      if (revision === chatRevision.current) {
+        scrollToMessageIdRef.current = optimisticUserMsg.id;
+        animateMessageScrollRef.current = true;
+        setMessages((prev) => [...prev, optimisticUserMsg]);
+      }
 
       // Save user message in DB
       await saveAiMessage(chatId, 'user', textToSend, undefined, attachmentRefs);
@@ -1405,9 +1393,10 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         attachments: [],
       };
 
-      setMessages((prev) => [...prev, assistantDisplayMsg]);
+      if (revision === chatRevision.current) setMessages((prev) => [...prev, assistantDisplayMsg]);
     } catch (err) {
       console.error('Error during AI chat execution:', err);
+      if (revision !== chatRevision.current) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -1448,7 +1437,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const inputArea = (
     <InputArea
       prompt={prompt}
-      loading={loading}
+      loading={loading || loadingMessages}
       pendingAttachments={pendingAttachments}
       attachmentError={attachmentError}
       selectedModelInfo={selectedModelInfo}
@@ -1523,7 +1512,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
             ) : (
               /* Active Chat View matching previous Chats UI */
               <div className="flex flex-col h-full relative">
-                {showLoadingBar && <LoadingBar />}
+                {loadingMessages && <LoadingBar />}
                 <div
                   ref={chatScrollContainerRef}
                   className="flex-1 overflow-y-auto scrollbar-thin px-5 sm:px-6 md:px-8 pt-4 sm:pt-8 md:pt-12 pb-14 sm:pb-20 scrollbar-gutter-stable"

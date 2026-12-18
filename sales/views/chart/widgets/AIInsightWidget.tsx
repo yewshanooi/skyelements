@@ -4,9 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { AI_USAGE_UPDATED_EVENT } from '@/lib/ai/models';
+import { AI_USAGE_UPDATED_EVENT, getPacificCalendarDate } from '@/lib/ai/models';
 import { generateSalesInsight, getSavedSalesInsight } from '@/lib/ai/actions';
-import { getPacificCalendarDate } from '@/sales/lib/dateUtils';
 import type { SalesInsightCache, SalesInsightCacheEntry, SalesInsightData } from '@/sales/types/ai';
 
 type SalesInsightResult = Awaited<ReturnType<typeof generateSalesInsight>>;

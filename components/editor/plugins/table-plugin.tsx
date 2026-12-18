@@ -33,7 +33,6 @@ import {
   LexicalNode,
 } from "lexical"
 
-import { invariant } from "@/components/editor/utils/invariant"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -118,17 +117,10 @@ export function InsertTableDialog({
 }): JSX.Element {
   const [rows, setRows] = useState("5")
   const [columns, setColumns] = useState("5")
-  const [isDisabled, setIsDisabled] = useState(true)
-
-  useEffect(() => {
-    const row = Number(rows)
-    const column = Number(columns)
-    if (row && row > 0 && row <= 500 && column && column > 0 && column <= 50) {
-      setIsDisabled(false)
-    } else {
-      setIsDisabled(true)
-    }
-  }, [rows, columns])
+  const row = Number(rows)
+  const column = Number(columns)
+  const isDisabled = !(Number.isInteger(row) && row > 0 && row <= 500 &&
+    Number.isInteger(column) && column > 0 && column <= 50)
 
   const onClick = () => {
     activeEditor.dispatchCommand(INSERT_TABLE_COMMAND, {
@@ -199,7 +191,7 @@ export function TablePlugin({
 
   useEffect(() => {
     if (!editor.hasNodes([TableNode])) {
-      invariant(false, "TablePlugin: TableNode is not registered on editor")
+      throw new Error("TablePlugin: TableNode is not registered on editor")
     }
 
     cellContext.set(cellEditorConfig, children)

@@ -512,10 +512,8 @@ class ExpressionParser {
         this.next();
         const right = this.parseRelational();
         if (t.value === '==' || t.value === '===') {
-          // eslint-disable-next-line eqeqeq
           left = left == right;
         } else {
-          // eslint-disable-next-line eqeqeq
           left = left != right;
         }
       } else {

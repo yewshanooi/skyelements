@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import type { FC } from 'react';
 import { X, FileText, Printer, ExternalLink, Loader2 } from 'lucide-react';
 import type { SaleItem } from '@/sales/types';
@@ -27,32 +28,16 @@ interface ImagePreviewProps {
 }
 
 const ImagePreview: FC<ImagePreviewProps> = ({ url, alt }) => {
-  const imageRef = useRef<HTMLImageElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    setIsLoading(true);
-    setHasError(false);
-  }, [url]);
-
-  useEffect(() => {
-    const image = imageRef.current;
-    if (!image?.complete) return;
-
-    if (image.naturalWidth > 0) {
-      setIsLoading(false);
-    } else {
-      setIsLoading(false);
-      setHasError(true);
-    }
-  }, [url]);
 
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-auto rounded bg-neutral-100 dark:bg-neutral-950">
       {!hasError && (
-        <img
-          ref={imageRef}
+        <Image
+          unoptimized
+          width={0}
+          height={0}
           src={url}
           alt={alt}
           loading="eager"
@@ -62,7 +47,7 @@ const ImagePreview: FC<ImagePreviewProps> = ({ url, alt }) => {
             setIsLoading(false);
             setHasError(true);
           }}
-          className={`max-h-full max-w-full rounded object-contain transition-opacity duration-300 ${
+          className={`h-auto w-auto max-h-full max-w-full rounded object-contain transition-opacity duration-300 ${
             isLoading ? 'opacity-0' : 'opacity-100'
           }`}
         />
@@ -93,7 +78,12 @@ const ImagePreview: FC<ImagePreviewProps> = ({ url, alt }) => {
 export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose }) => {
   useBodyScrollLock(Boolean(sale));
 
-  const invoiceUrl = sale?.invoice_url || '';
+  if (!sale) return null;
+  return <InvoiceContent key={JSON.stringify([sale.id, sale.invoice_url])} sale={sale} onClose={onClose} />;
+};
+
+function InvoiceContent({ sale, onClose }: { sale: SaleItem; onClose: () => void }) {
+  const invoiceUrl = sale.invoice_url || '';
   const [resolvedUrl, setResolvedUrl] = useState<string>(invoiceUrl);
   const [isLoadingUrl, setIsLoadingUrl] = useState<boolean>(Boolean(invoiceUrl));
   const [isPdfLoading, setIsPdfLoading] = useState(false);
@@ -106,14 +96,8 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
   };
 
   useEffect(() => {
-    if (!invoiceUrl) {
-      setResolvedUrl('');
-      setIsLoadingUrl(false);
-      return;
-    }
-
+    if (!invoiceUrl) return;
     let ignore = false;
-    setIsLoadingUrl(true);
     getInvoiceSignedUrlAction(invoiceUrl, 3600)
       .then((url) => {
         if (!ignore) {
@@ -143,8 +127,6 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [onClose]);
-
-  if (!sale) return null;
 
   const invoiceName = sale.invoice_name || (sale.invoice_url ? 'Attachment Invoice' : 'Invoice');
   const isPdf = invoiceName.toLowerCase().endsWith('.pdf') || resolvedUrl.toLowerCase().includes('.pdf');
@@ -251,7 +233,7 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
                   <div className="text-xs text-neutral-500 py-12">Invalid or unsafe PDF URL</div>
                 )
               ) : safeResolvedUrl ? (
-                <ImagePreview url={safeResolvedUrl} alt="Invoice receipt preview" />
+                <ImagePreview key={safeResolvedUrl} url={safeResolvedUrl} alt="Invoice receipt preview" />
               ) : (
                 <div className="text-xs text-neutral-500 py-12">Invalid or unsafe image URL</div>
               )}
@@ -276,6 +258,4 @@ export const InvoiceViewerModal: FC<InvoiceViewerModalProps> = ({ sale, onClose 
       </div>
     </div>
   );
-};
-
-
+}

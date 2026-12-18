@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { useCallback, useState, useRef, useEffect, useLayoutEffect } from 'react';
 import type { FC, PointerEvent } from 'react';
 import {
   Table2,
@@ -15,7 +15,7 @@ import {
   X,
   Trash2,
 } from 'lucide-react';
-import type { ViewMode } from '@/sales/types';
+import { isViewMode, type ViewMode } from '@/sales/types';
 
 interface HeaderProps {
   activeView: ViewMode;
@@ -48,9 +48,6 @@ const VIEWS: ViewTabConfig[] = [
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
-
-const isViewMode = (value: string | undefined): value is ViewMode =>
-  VIEWS.some(({ id }) => id === value);
 
 type ViewMetric = { left: number; width: number; height: number; top: number };
 
@@ -119,7 +116,6 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileNavRef = useRef<HTMLElement>(null);
   const dragStateRef = useRef<DragState | null>(null);
-  const committedViewRef = useRef<ViewMode | null>(null);
   const suppressClickRef = useRef(false);
   const dragPreviewXRef = useRef<number | null>(null);
   const dragFrameRef = useRef<number | null>(null);
@@ -127,16 +123,16 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
   const indicatorInitializedRef = useRef(false);
   const viewButtonRefs = useRef<Partial<Record<ViewMode, HTMLButtonElement | null>>>({});
   const dragMetricsRef = useRef<DragMetrics | null>(null);
-  const setIndicatorGeometry = (width: number, height: number, left: number, top: number) => {
+  const setIndicatorGeometry = useCallback((width: number, height: number, left: number, top: number) => {
     const indicator = indicatorRef.current;
     if (!indicator) return;
 
     indicator.style.width = `${width}px`;
     indicator.style.height = `${height}px`;
     indicator.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-  };
+  }, []);
 
-  const updateIndicatorGeometry = (view: ViewMode, previewX: number | null) => {
+  const updateIndicatorGeometry = useCallback((view: ViewMode, previewX: number | null) => {
     const button = viewButtonRefs.current[view];
     if (!button) return;
 
@@ -147,7 +143,7 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
       : button.offsetLeft;
 
     setIndicatorGeometry(width, button.offsetHeight, left, button.offsetTop);
-  };
+  }, [setIndicatorGeometry]);
 
   useLayoutEffect(() => {
     const indicator = indicatorRef.current;
@@ -156,20 +152,15 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
     const isInitialPosition = !indicatorInitializedRef.current;
     if (isInitialPosition) indicator.style.transition = 'none';
 
-    const selectedView = committedViewRef.current ?? draggedView ?? activeView;
+    const selectedView = draggedView ?? activeView;
     updateIndicatorGeometry(selectedView, dragPreviewXRef.current);
     indicatorInitializedRef.current = true;
-    if (committedViewRef.current === activeView) {
-      committedViewRef.current = null;
-      if (draggedView === activeView) setDraggedView(null);
-    }
-
     if (isInitialPosition) {
       window.requestAnimationFrame(() => {
         indicator.style.removeProperty('transition');
       });
     }
-  }, [activeView, draggedView]);
+  }, [activeView, draggedView, updateIndicatorGeometry]);
 
   const getViewAtPoint = (clientX: number, clientY: number): ViewMode | null => {
     const metrics = dragMetricsRef.current;
@@ -219,12 +210,11 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
   const handleNavPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     suppressClickRef.current = false;
-    committedViewRef.current = null;
     dragPreviewXRef.current = null;
 
     const tab = (event.target as Element).closest<HTMLElement>('[data-view]');
     const view = tab?.dataset.view;
-    if (!tab || !isViewMode(view)) return;
+    if (!tab || !view || !isViewMode(view)) return;
 
     const nav = mobileNavRef.current;
     if (!nav) return;
@@ -255,7 +245,9 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
       view,
       hasMoved: false,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    // Keep clicks targeted at the button. Pointer events still bubble to the nav
+    // during drags, and the browser releases capture on pointerup or cancel.
+    tab.setPointerCapture(event.pointerId);
   };
 
   const handleNavPointerMove = (event: PointerEvent<HTMLElement>) => {
@@ -297,7 +289,6 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
     }
 
     if (wasDragging && !cancelled) {
-      committedViewRef.current = selectedView;
       suppressClickRef.current = true;
       window.setTimeout(() => {
         suppressClickRef.current = false;
@@ -310,9 +301,6 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
     dragMetricsRef.current = null;
     setDraggedView(null);
     setIsDragging(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
   };
 
   // Close more menu on Escape key
@@ -363,7 +351,7 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
               ref={indicatorRef}
             />
             {VIEWS.map((v) => {
-              const isActive = (draggedView ?? committedViewRef.current ?? activeView) === v.id;
+              const isActive = (draggedView ?? activeView) === v.id;
               const TabIcon = v.Icon;
               return (
                 <button
@@ -378,8 +366,6 @@ const MobileFloatingNav: FC<MobileFloatingNavProps> = ({
                       suppressClickRef.current = false;
                       return;
                     }
-                    committedViewRef.current = v.id;
-                    setDraggedView(v.id);
                     onSelectView(v.id);
                   }}
                   aria-pressed={isActive}

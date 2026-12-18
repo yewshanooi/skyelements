@@ -1,5 +1,4 @@
 import { JSX, useCallback, useMemo, useState } from "react"
-import * as React from "react"
 
 export function useEditorModal(): [
   JSX.Element | null,

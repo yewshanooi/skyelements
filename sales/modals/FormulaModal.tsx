@@ -433,12 +433,6 @@ const FormulaModalContent: FC<Omit<FormulaModalProps, 'isOpen'>> = ({
     }
   }, []);
 
-  useLayoutEffect(() => {
-    if (isHelpOpen) {
-      computeHelpPosition();
-    }
-  }, [isHelpOpen, computeHelpPosition]);
-
   useEffect(() => {
     if (!isHelpOpen) return;
     const handleResize = () => computeHelpPosition();
@@ -685,7 +679,10 @@ const FormulaModalContent: FC<Omit<FormulaModalProps, 'isOpen'>> = ({
               <button
                 ref={helpButtonRef}
                 type="button"
-                onClick={() => setIsHelpOpen(!isHelpOpen)}
+                onClick={() => {
+                  if (!isHelpOpen) computeHelpPosition();
+                  setIsHelpOpen(!isHelpOpen);
+                }}
                 className="flex items-center justify-center p-1 rounded-full text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                 title="Formula help & all available functions"
               >
@@ -960,7 +957,7 @@ const FormulaModalContent: FC<Omit<FormulaModalProps, 'isOpen'>> = ({
                 <div className="max-h-52 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
                   {filteredColumns.length === 0 ? (
                     <div className="p-3.5 text-center text-neutral-400 text-xs">
-                      No matching columns found for "#{dropdownQuery}"
+                      No matching columns found for &quot;#{dropdownQuery}&quot;
                     </div>
                   ) : (
                     filteredColumns.map((col, idx) => {

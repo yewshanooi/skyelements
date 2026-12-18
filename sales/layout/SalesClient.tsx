@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { LoaderCircle, Trash2 } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/sales/context/AuthContext';
@@ -95,14 +95,13 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
   const { user } = useAuth();
   const searchParams = useSearchParams();
 
-  const [currentView, setCurrentView] = useState<ViewMode>(activeView);
+  const viewSegment = usePathname().split('/')[2];
+  const currentView = isViewMode(viewSegment) ? viewSegment : activeView;
   const [sales, setSales] = useState<SaleItem[]>(initialSales || []);
   const [isLoading, setIsLoading] = useState<boolean>(!initialSales && Boolean(user?.id));
-  const [isClientReady, setIsClientReady] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
   const [isDeletingOrders, setIsDeletingOrders] = useState(false);
-  const hasInitializedInitialSalesRef = useRef(Boolean(initialSales !== undefined));
   // ChartView unmounts during client-side view changes, so retain each generated
   // insight here and reuse it without another loading state or database read.
   const [salesInsightCaches, setSalesInsightCaches] = useState<Record<string, SalesInsightCache>>({});
@@ -127,16 +126,13 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
   const [customFormula] = useFormulaSetting();
   const { onOptionRenamed, getOptionColor } = useOptionsStore();
 
-  useEffect(() => {
-    setIsClientReady(true);
-  }, []);
-
-  // Sync currentView if activeView prop changes
-  useEffect(() => {
-    if (activeView) {
-      setCurrentView(activeView);
-    }
-  }, [activeView]);
+  const {
+    isSaleModalOpen, setIsSaleModalOpen,
+    editingSale, setEditingSale, defaultStoreForNewSale, setDefaultStoreForNewSale,
+    isAuthModalOpen, setIsAuthModalOpen, authModalMode, invoiceSale, setInvoiceSale,
+    selectedMapSale, setSelectedMapSale, selectedIds, setSelectedIds,
+    handleOpenAuth,
+  } = useSalesModals();
 
   // Initialize filter and view options from URL parameters
   const initialUrlState = useMemo(() => {
@@ -153,23 +149,34 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
     initialUrlState.month !== undefined ? initialUrlState.month : new Date().getMonth()
   );
 
-  // Synchronize state when URL query parameters change (e.g. browser back/forward or external navigation)
-  useEffect(() => {
-    const parsed = parseFiltersFromSearchParams(searchParams);
-    setFilters(parsed.filters);
-    if (parsed.sortField) setSortField(parsed.sortField);
-    if (parsed.sortOrder) setSortOrder(parsed.sortOrder);
-    if (parsed.year) setTimelineYear(parsed.year);
-    if (parsed.month !== undefined) setTimelineMonth(parsed.month);
-  }, [searchParams]);
+  // Next updates the search params for both native history changes and Back/Forward.
+  const query = searchParams.toString();
+  const [previousQuery, setPreviousQuery] = useState(query);
+  if (query !== previousQuery) {
+    setPreviousQuery(query);
+    setFilters(initialUrlState.filters);
+    setSortField(initialUrlState.sortField ?? 'date');
+    setSortOrder(initialUrlState.sortOrder ?? 'desc');
+    if (initialUrlState.year) setTimelineYear(initialUrlState.year);
+    if (initialUrlState.month !== undefined) setTimelineMonth(initialUrlState.month);
+  }
+
+  const debounceSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelSearch = useCallback(() => {
+    if (debounceSearchTimerRef.current) clearTimeout(debounceSearchTimerRef.current);
+    debounceSearchTimerRef.current = null;
+  }, []);
+  useEffect(() => cancelSearch, [cancelSearch, currentView, query]);
 
   // Sync filter changes directly to the browser URL
   const syncFiltersToUrl = useCallback(
     (
       nextFilters: FilterState,
-      extras?: { sortField?: SortField; sortOrder?: SortOrder; year?: number; month?: number }
+      extras?: { sortField?: SortField; sortOrder?: SortOrder; year?: number; month?: number; view?: ViewMode }
     ) => {
-      const isTimeline = currentView === 'timeline';
+      cancelSearch();
+      const view = extras?.view ?? currentView;
+      const isTimeline = view === 'timeline';
       const sp = buildSearchParamsFromFilters(nextFilters, {
         sortField: extras?.sortField ?? sortField,
         sortOrder: extras?.sortOrder ?? sortOrder,
@@ -177,11 +184,12 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
         month: isTimeline ? (extras?.month ?? timelineMonth) : undefined,
       });
       const qs = sp.toString();
-      const currentPath = `/sales/${currentView}`;
+      const currentPath = `/sales/${view}`;
       const newUrl = `${currentPath}${qs ? `?${qs}` : ''}`;
-      window.history.replaceState(null, '', newUrl);
+      if (extras?.view) window.history.pushState(null, '', newUrl);
+      else window.history.replaceState(null, '', newUrl);
     },
-    [currentView, sortField, sortOrder, timelineYear, timelineMonth]
+    [cancelSearch, currentView, sortField, sortOrder, timelineYear, timelineMonth]
   );
 
   // Filter change handlers
@@ -211,83 +219,26 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
     [filters, syncFiltersToUrl]
   );
 
-  // Debounced search change handler for smooth typing & URL update
-  const debounceSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const handleSearchChange = useCallback(
-    (query: string) => {
-      const updated = { ...filters, search: query };
-      setFilters(updated);
+  const handleSearchChange = useCallback((search: string) => {
+    const updated = { ...filters, search };
+    setFilters(updated);
+    cancelSearch();
+    debounceSearchTimerRef.current = setTimeout(() => syncFiltersToUrl(updated), 150);
+  }, [cancelSearch, filters, syncFiltersToUrl]);
 
-      if (debounceSearchTimerRef.current) {
-        clearTimeout(debounceSearchTimerRef.current);
-      }
-      debounceSearchTimerRef.current = setTimeout(() => {
-        syncFiltersToUrl(updated);
-      }, 150);
-    },
-    [filters, syncFiltersToUrl]
-  );
-
-  // Instant view tab navigation (in-memory state update + shallow browser URL update)
-  const handleSelectView = useCallback(
-    (view: ViewMode) => {
-      setSelectedIds([]);
-      setSelectedMapSale(null);
-      setCurrentView(view);
-      const isTimeline = view === 'timeline';
-      const sp = buildSearchParamsFromFilters(filters, {
-        sortField,
-        sortOrder,
-        year: isTimeline ? timelineYear : undefined,
-        month: isTimeline ? timelineMonth : undefined,
-      });
-      const qs = sp.toString();
-      const basePath = `/sales/${view}`;
-      const newUrl = `${basePath}${qs ? `?${qs}` : ''}`;
-      window.history.pushState(null, '', newUrl);
-    },
-    [filters, sortField, sortOrder, timelineYear, timelineMonth]
-  );
-
-  // Handle browser back/forward buttons seamlessly
-  useEffect(() => {
-    const handlePopState = () => {
-      const viewCandidate = window.location.pathname.split('/')[2] || 'table';
-      if (isViewMode(viewCandidate)) {
-        setCurrentView(viewCandidate);
-      }
-      const currentParams = new URLSearchParams(window.location.search);
-      const parsed = parseFiltersFromSearchParams(currentParams);
-      setFilters(parsed.filters);
-      if (parsed.sortField) setSortField(parsed.sortField);
-      if (parsed.sortOrder) setSortOrder(parsed.sortOrder);
-      if (parsed.year) setTimelineYear(parsed.year);
-      if (parsed.month !== undefined) setTimelineMonth(parsed.month);
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  const {
-    isSaleModalOpen, setIsSaleModalOpen,
-    editingSale, setEditingSale, defaultStoreForNewSale, setDefaultStoreForNewSale,
-    isAuthModalOpen, setIsAuthModalOpen, authModalMode, invoiceSale, setInvoiceSale,
-    selectedMapSale, setSelectedMapSale, selectedIds, setSelectedIds,
-    handleOpenAuth,
-  } = useSalesModals();
+  const handleSelectView = useCallback((view: ViewMode) => {
+    setSelectedIds([]);
+    setSelectedMapSale(null);
+    syncFiltersToUrl(filters, { view });
+  }, [filters, syncFiltersToUrl, setSelectedIds, setSelectedMapSale]);
 
   // Fetch sales on mount if not pre-populated
   useEffect(() => {
     let ignore = false;
     if (!user?.id) return;
 
-    if (hasInitializedInitialSalesRef.current) {
-      hasInitializedInitialSalesRef.current = false;
-      return;
-    }
+    if (initialSales !== undefined) return;
 
-    setIsLoading(true);
     fetchSalesAction()
       .then((data) => {
         if (!ignore) {
@@ -305,7 +256,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
     return () => {
       ignore = true;
     };
-  }, [user?.id]);
+  }, [user?.id, initialSales]);
 
   // Create or update line item via Server Actions
   const handleSaveSale = useCallback(async (saleData: Omit<SaleItem, 'id'> | SaleItem) => {
@@ -328,7 +279,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
       console.error('Save sale failed:', err);
       throw err;
     }
-  }, []);
+  }, [setEditingSale, setIsSaleModalOpen]);
 
   const handleDelete = useCallback((id: string) => {
     setPendingDeleteIds([id]);
@@ -359,7 +310,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
     } finally {
       setIsDeletingOrders(false);
     }
-  }, [pendingDeleteIds]);
+  }, [pendingDeleteIds, setSelectedIds]);
 
   const handleUpdateStore = useCallback(async (saleId: string, newStore: string) => {
     try {
@@ -386,26 +337,19 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
   const handleOpenEdit = useCallback((sale: SaleItem) => {
     setEditingSale(sale);
     setIsSaleModalOpen(true);
-  }, []);
+  }, [setEditingSale, setIsSaleModalOpen]);
 
   const handleOpenNew = useCallback((defaultStore?: string) => {
     setEditingSale(null);
     setDefaultStoreForNewSale(defaultStore ?? '');
     setIsSaleModalOpen(true);
-  }, []);
+  }, [setDefaultStoreForNewSale, setEditingSale, setIsSaleModalOpen]);
 
   const handleSelectMapPin = useCallback((sale: SaleItem) => {
     setSelectedMapSale(sale);
     setSelectedIds([]);
-    setCurrentView('map');
-    const sp = buildSearchParamsFromFilters(filters, {
-      sortField,
-      sortOrder,
-    });
-    const qs = sp.toString();
-    const newUrl = `/sales/map${qs ? `?${qs}` : ''}`;
-    window.history.pushState(null, '', newUrl);
-  }, [filters, sortField, sortOrder]);
+    syncFiltersToUrl(filters, { view: 'map' });
+  }, [filters, syncFiltersToUrl, setSelectedMapSale, setSelectedIds]);
 
   // Filter sales based on active URL filters (uses optimized Set & fast-path engine)
   const filteredSales = useMemo(() => {
@@ -507,7 +451,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
       />
 
       <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-2.5 sm:px-4 md:px-6 py-3 sm:py-4 pb-28 sm:pb-32 md:pb-6 w-full max-w-full ${currentView === 'table' ? 'flex flex-col' : ''}`}>
-        {isLoading || !isClientReady ? (
+        {isLoading ? (
           <ViewLoading />
         ) : (
           <ErrorBoundary fallbackTitle="Dashboard View Error">
