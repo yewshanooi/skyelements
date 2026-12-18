@@ -1,16 +1,16 @@
 "use client";
-import { useEffect, useState } from 'react';
-import { useTheme as useNextTheme } from 'next-themes';
+import { useSyncExternalStore } from 'react';
+import { useTheme as useNextTheme } from '@/components/theme-provider';
 
 export type Theme = 'light' | 'dark' | 'system';
 
+const subscribeToHydration = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export function useTheme() {
   const { theme, setTheme, resolvedTheme } = useNextTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(subscribeToHydration, getClientSnapshot, getServerSnapshot);
 
   const isDarkMode = mounted ? resolvedTheme === 'dark' : false;
 

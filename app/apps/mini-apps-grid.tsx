@@ -330,9 +330,9 @@ function SalesTimelinePreview() {
 function SalesMapPreview() {
   return (
     <ProductPreview>
-      <SalesPreviewHeader activeView="Map" dark />
-      <div className="h-[calc(100%-3rem)] bg-[#111111] p-3">
-        <div className="relative h-full overflow-hidden rounded-xl border-2 border-[#080808]">
+      <SalesPreviewHeader activeView="Map" />
+      <div className="h-[calc(100%-3rem)] bg-background p-3">
+        <div className="relative h-full overflow-hidden rounded-xl border-2 border-border">
         <svg viewBox="0 0 400 272" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 h-full w-full">
           <rect width="400" height="272" fill="#eef0ea" />
           <path d="M0 5 L73 0 L110 39 L87 96 L19 102 Z M304 0 L400 0 L400 106 L349 100 L328 48 Z M0 170 L56 162 L96 205 L68 272 L0 272 Z M277 152 L400 144 L400 272 L337 272 L306 220 Z" fill="#cfe4c1" />
@@ -447,15 +447,15 @@ function SkyePreviewSidebar({
   empty?: boolean;
 }) {
   return (
-    <MiniAppPreviewSidebar title="Chats" dark>
+    <MiniAppPreviewSidebar title="Chats">
       {empty ? (
-        <EmptyPreviewSidebarMessage dark>Your chats will show up here.</EmptyPreviewSidebarMessage>
+        <EmptyPreviewSidebarMessage>Your chats will show up here.</EmptyPreviewSidebarMessage>
       ) : (
         <div className="space-y-1">
-          <p className="px-1 text-[9px] text-violet-100/45">Recent</p>
-          <p className={`rounded px-1.5 py-1.5 ${activeChat === "Product planning" ? "bg-white/10 text-violet-50" : ""}`}>Product planning</p>
-          <p className={`rounded px-1.5 py-1.5 ${activeChat === "Sales analysis" ? "bg-white/10 text-violet-50" : ""}`}>Sales analysis</p>
-          {activeChat === "Release planning" && <p className="rounded bg-white/10 px-1.5 py-1.5 text-violet-50">Release planning</p>}
+          <p className="px-1 text-[9px] text-muted-foreground">Recent</p>
+          <p className={`rounded px-1.5 py-1.5 ${activeChat === "Product planning" ? "bg-muted text-foreground" : ""}`}>Product planning</p>
+          <p className={`rounded px-1.5 py-1.5 ${activeChat === "Sales analysis" ? "bg-muted text-foreground" : ""}`}>Sales analysis</p>
+          {activeChat === "Release planning" && <p className="rounded bg-muted px-1.5 py-1.5 text-foreground">Release planning</p>}
         </div>
       )}
     </MiniAppPreviewSidebar>
@@ -464,24 +464,24 @@ function SkyePreviewSidebar({
 
 function SkyeChatPreview() {
   return (
-    <ProductPreview dark>
-      <div className="flex h-full"><SkyePreviewSidebar activeChat="Product planning" /><div className="flex flex-1 flex-col"><div className="h-10 border-b border-white/10 px-3 py-3 text-[10px] text-violet-100/65">☰ <span className="mx-2 text-white/15">|</span> New chat</div><div className="flex flex-1 flex-col items-center justify-center px-4"><Sparkles className="h-5 w-5 text-violet-300" /><p className="mt-3 text-sm font-medium">Ready when you are.</p><p className="mt-1 text-[10px] text-violet-100/55">Ask about your notes or sales.</p></div><div className="m-3 rounded-xl border border-white/10 bg-white/5 p-2 text-[10px] text-violet-100/55"><div>Ask anything...</div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex min-w-0 flex-1 items-center gap-1.5"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-violet-100"><Paperclip className="h-3.5 w-3.5" /></span><span className="min-w-0 truncate rounded-md bg-white/10 px-2 py-1 text-[9px] text-violet-100/75">Gemini 4 Hydrogen · High</span></div><div className="flex shrink-0 items-center gap-1.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-violet-100" title="Dictate"><Mic className="h-3.5 w-3.5" /></span><span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-500 text-sm font-semibold leading-none text-white">↑</span></div></div></div></div></div>
+    <ProductPreview>
+      <div className="flex h-full"><SkyePreviewSidebar activeChat="Product planning" /><div className="flex flex-1 flex-col"><div className="h-10 border-b border-border px-3 py-3 text-[10px] text-muted-foreground">☰ <span className="mx-2 text-border">|</span> New chat</div><div className="flex flex-1 flex-col items-center justify-center px-4"><Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" /><p className="mt-3 text-sm font-medium">Ready when you are.</p><p className="mt-1 text-[10px] text-muted-foreground">Ask about your notes or sales.</p></div><div className="m-3 rounded-xl border border-border bg-muted/50 p-2 text-[10px] text-muted-foreground"><div>Ask anything...</div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex min-w-0 flex-1 items-center gap-1.5"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground"><Paperclip className="h-3.5 w-3.5" /></span><span className="min-w-0 truncate rounded-md bg-muted px-2 py-1 text-[9px] text-muted-foreground">Gemini 4 Hydrogen · High</span></div><div className="flex shrink-0 items-center gap-1.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-foreground" title="Dictate"><Mic className="h-3.5 w-3.5" /></span><span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-500 text-sm font-semibold leading-none text-white">↑</span></div></div></div></div></div>
     </ProductPreview>
   );
 }
 
 function SkyeWorkspacePreview() {
   return (
-    <ProductPreview dark>
-      <div className="flex h-full"><SkyePreviewSidebar activeChat="Release planning" /><div className="flex min-w-0 flex-1 flex-col"><div className="h-10 border-b border-white/10 px-3 py-3 text-[10px] text-violet-100/65">☰ <span className="mx-2 text-white/15">|</span> Release planning</div><div className="flex-1 p-3"><div className="ml-auto max-w-[80%] rounded-xl rounded-br-sm bg-violet-500 px-3 py-2 text-[10px]">Create a note for this release.</div><div className="mt-3 max-w-[90%] text-xs leading-5 text-violet-50">I created a note with the release tasks.</div><div className="mt-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-2.5 text-[10px]"><div className="flex items-center justify-between font-semibold text-emerald-300"><span>● Note created</span><span>View in Notes ↗</span></div><p className="mt-1 text-violet-100/60">Created in your Notes app. You can edit it any time.</p></div></div></div></div>
+    <ProductPreview>
+      <div className="flex h-full"><SkyePreviewSidebar activeChat="Release planning" /><div className="flex min-w-0 flex-1 flex-col"><div className="h-10 border-b border-border px-3 py-3 text-[10px] text-muted-foreground">☰ <span className="mx-2 text-border">|</span> Release planning</div><div className="flex-1 p-3"><div className="ml-auto max-w-[80%] rounded-xl rounded-br-sm bg-violet-500 text-white px-3 py-2 text-[10px]">Create a note for this release.</div><div className="mt-3 max-w-[90%] text-xs leading-5 text-foreground">I created a note with the release tasks.</div><div className="mt-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-2.5 text-[10px]"><div className="flex items-center justify-between font-semibold text-emerald-700 dark:text-emerald-300"><span>● Note created</span><span>View in Notes ↗</span></div><p className="mt-1 text-muted-foreground">Created in your Notes app. You can edit it any time.</p></div></div></div></div>
     </ProductPreview>
   );
 }
 
 function SkyeAttachmentPreview() {
   return (
-    <ProductPreview dark>
-      <div className="flex h-full"><SkyePreviewSidebar empty /><div className="flex flex-1 flex-col p-3"><div className="text-[10px] text-violet-100/65">☰ <span className="mx-2 text-white/15">|</span> New chat</div><div className="flex flex-1 items-center justify-center text-center"><div><Paperclip className="mx-auto h-5 w-5 text-violet-300" /><p className="mt-2 text-xs font-medium">Bring your files along.</p><p className="mt-1 text-[10px] text-violet-100/55">Attach images or documents to your chat.</p></div></div><div className="rounded-xl border border-white/10 bg-white/5 p-2 text-[10px]"><div className="mb-2 flex items-center gap-2 rounded-md bg-white/5 p-1.5"><FileText className="h-3.5 w-3.5" /><span className="text-violet-100/70">brief.pdf</span><span className="ml-auto text-violet-100/40">PDF · 1.2 MB</span></div><div className="text-violet-100/55">Ask anything...</div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex min-w-0 flex-1 items-center gap-1.5"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-violet-100"><Paperclip className="h-3.5 w-3.5" /></span><span className="min-w-0 truncate rounded-md bg-white/10 px-2 py-1 text-[9px] text-violet-100/75">Gemini 4 Hydrogen · High</span></div><div className="flex shrink-0 items-center gap-1.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-violet-100" title="Dictate"><Mic className="h-3.5 w-3.5" /></span><span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-500 text-sm font-semibold leading-none text-white">↑</span></div></div></div></div></div>
+    <ProductPreview>
+      <div className="flex h-full"><SkyePreviewSidebar empty /><div className="flex flex-1 flex-col p-3"><div className="text-[10px] text-muted-foreground">☰ <span className="mx-2 text-border">|</span> New chat</div><div className="flex flex-1 items-center justify-center text-center"><div><Paperclip className="mx-auto h-5 w-5 text-violet-600 dark:text-violet-400" /><p className="mt-2 text-xs font-medium">Bring your files along.</p><p className="mt-1 text-[10px] text-muted-foreground">Attach images or documents to your chat.</p></div></div><div className="rounded-xl border border-border bg-muted/50 p-2 text-[10px]"><div className="mb-2 flex items-center gap-2 rounded-md bg-muted/50 p-1.5"><FileText className="h-3.5 w-3.5" /><span className="text-muted-foreground">brief.pdf</span><span className="ml-auto text-muted-foreground">PDF · 1.2 MB</span></div><div className="text-muted-foreground">Ask anything...</div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex min-w-0 flex-1 items-center gap-1.5"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground"><Paperclip className="h-3.5 w-3.5" /></span><span className="min-w-0 truncate rounded-md bg-muted px-2 py-1 text-[9px] text-muted-foreground">Gemini 4 Hydrogen · High</span></div><div className="flex shrink-0 items-center gap-1.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-foreground" title="Dictate"><Mic className="h-3.5 w-3.5" /></span><span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-500 text-sm font-semibold leading-none text-white">↑</span></div></div></div></div></div>
     </ProductPreview>
   );
 }
@@ -556,7 +556,7 @@ export function MiniAppsLanding() {
         </div>
       </section>
 
-      <section id="explore" tabIndex={-1} aria-labelledby="explore-heading" className="scroll-mt-24 border-y border-border bg-muted/30 px-4 py-12 sm:px-6 sm:py-16">
+      <section id="explore" tabIndex={-1} aria-labelledby="explore-heading" className="scroll-mt-24 border-y border-border bg-muted/30 px-4 py-12 focus:outline-none sm:px-6 sm:py-16">
         <div className="mx-auto max-w-6xl space-y-12 lg:space-y-16">
           <div className="mx-auto max-w-4xl text-center">
             <h2 id="explore-heading" className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">The tools behind your everyday work.</h2>
@@ -651,18 +651,18 @@ export function MiniAppsLanding() {
             </div>
           </article>
 
-          <article className="grid overflow-hidden rounded-[2rem] border border-violet-950 bg-[#16111f] text-white shadow-sm lg:grid-cols-2">
+          <article className="grid overflow-hidden rounded-[2rem] border border-border bg-card text-foreground shadow-sm lg:grid-cols-2">
             <div className="flex flex-col justify-center px-7 py-10 sm:px-12 sm:py-14">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-400/15 text-violet-300"><Sparkles className="h-6 w-6" /></div>
-                <p className="text-sm font-semibold text-violet-300">Skye</p>
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-400/15 text-violet-700 dark:text-violet-300"><Sparkles className="h-6 w-6" /></div>
+                <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">Skye</p>
               </div>
               <h3 className="mt-6 text-balance text-2xl font-semibold tracking-tight sm:text-3xl">Ask. Think. Keep moving.</h3>
-              <p className="mt-5 max-w-md text-base leading-7 text-violet-100/70">Skye is your AI assistant for thinking through work, answering questions, and helping you take the next step.</p>
-              <ul className="mt-7 space-y-3 text-sm text-violet-100/70"><li className="flex items-center gap-3"><Check className="h-4 w-4 text-violet-300" />Chat history and configurable model thinking</li><li className="flex items-center gap-3"><Check className="h-4 w-4 text-violet-300" />Read and create Notes or sales records</li><li className="flex items-center gap-3"><Check className="h-4 w-4 text-violet-300" />Attach files and use voice input</li></ul>
-              <Button asChild variant="link" className="mt-7 w-fit px-0 text-sm hover:no-underline text-violet-300 hover:text-violet-200"><AppLink href="/skye">Explore <ArrowRight className="h-4 w-4" /></AppLink></Button>
+              <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground">Skye is your AI assistant for thinking through work, answering questions, and helping you take the next step.</p>
+              <ul className="mt-7 space-y-3 text-sm text-muted-foreground"><li className="flex items-center gap-3"><Check className="h-4 w-4 text-violet-700 dark:text-violet-300" />Chat history and configurable model thinking</li><li className="flex items-center gap-3"><Check className="h-4 w-4 text-violet-700 dark:text-violet-300" />Read and create Notes or sales records</li><li className="flex items-center gap-3"><Check className="h-4 w-4 text-violet-700 dark:text-violet-300" />Attach files and use voice input</li></ul>
+              <Button asChild variant="link" className="mt-7 w-fit px-0 text-sm hover:no-underline text-violet-700 hover:text-violet-800 dark:text-violet-300 dark:hover:text-violet-200"><AppLink href="/skye">Explore <ArrowRight className="h-4 w-4" /></AppLink></Button>
             </div>
-            <div className="hidden bg-[radial-gradient(circle_at_50%_20%,rgba(139,92,246,0.38),transparent_48%)] p-8 lg:block">
+            <div className="hidden bg-violet-100/80 p-8 dark:bg-violet-950/25 lg:block">
               <ProductGallery
                 label="Skye"
                 slides={[

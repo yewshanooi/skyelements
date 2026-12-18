@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import {
   Check,
   Copy,
@@ -26,9 +27,8 @@ import {
   Upload,
   type LucideIcon,
 } from "lucide-react"
-import { useTheme } from "next-themes"
+import { useTheme } from "@/components/theme-provider"
 import { useRouter } from "next/navigation"
-import { isRedirectError } from "next/dist/client/components/redirect-error"
 import { cn } from "@/lib/utils"
 
 import {
@@ -211,6 +211,19 @@ export function SettingsDialog({
     systemInstruction: user.systemInstruction,
   })
   const [saved, setSaved] = useState(form)
+  const [previousUser, setPreviousUser] = useState(user)
+
+  // Reset drafts before rendering a newly received profile.
+  if (previousUser !== user) {
+    setPreviousUser(user)
+    const next = {
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+      systemInstruction: user.systemInstruction,
+    }
+    setForm(next)
+    setSaved(next)
+  }
   const [aiDailyUsage, setAiDailyUsage] = useState<AiDailyUsage | null>(null)
   const [resetCountdown, setResetCountdown] = useState("")
 
@@ -226,6 +239,7 @@ export function SettingsDialog({
   // Confirm dialog state
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogType | null>(null)
   const [deletingAccount, setDeletingAccount] = useState(false)
+  const deletingAccountRef = useRef(false)
   const [clearingNotes, setClearingNotes] = useState(false)
   const [clearingChats, setClearingChats] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -241,11 +255,6 @@ export function SettingsDialog({
     setSaved(next)
     if (notify) onProfileUpdated?.(updated)
   }
-
-  // Synchronize state when user prop changes
-  useEffect(() => {
-    syncProfile(user)
-  }, [user])
 
   useEffect(() => {
     if (!open) return
@@ -384,17 +393,30 @@ export function SettingsDialog({
   }
 
   const handleDeleteAccount = async () => {
+    if (deletingAccountRef.current) return
+    deletingAccountRef.current = true
     setDeletingAccount(true)
     setAccountError(null)
 
     try {
       await (onDeleteAccount ?? deleteAccount)()
-      setConfirmDialog(null)
     } catch (error) {
-      if (isRedirectError(error)) throw error
       setAccountError(error instanceof Error ? error.message : "Failed to permanently delete your account.")
-    } finally {
+      deletingAccountRef.current = false
       setDeletingAccount(false)
+      return
+    }
+
+    setConfirmDialog(null)
+    onOpenChange(false)
+    try {
+      // Server cookie changes do not notify the browser's auth subscribers.
+      await createClient().auth.signOut({ scope: "local" })
+    } catch (error) {
+      console.error("Failed to clear browser session after account deletion:", error)
+    } finally {
+      // Drop cached authenticated pages, including when already on the home page.
+      window.location.replace("/")
     }
   }
 
@@ -404,7 +426,7 @@ export function SettingsDialog({
       title: string
       description: string
       icon: LucideIcon
-      onConfirm: () => Promise<void> | void
+      onConfirm?: () => Promise<void> | void
       loading?: boolean
     }
   > = {
@@ -470,7 +492,8 @@ export function SettingsDialog({
         } catch {
           // Ignore redirect error
         } finally {
-          window.location.href = "/"
+          // Discard cached authenticated pages after signing out.
+          window.location.replace("/")
         }
       },
     },
@@ -478,7 +501,6 @@ export function SettingsDialog({
       title: "Delete your account?",
       description: accountError ?? "This will delete all your account data. This action cannot be undone.",
       icon: Trash2,
-      onConfirm: handleDeleteAccount,
       loading: deletingAccount,
     },
   }
@@ -842,7 +864,11 @@ export function SettingsDialog({
                 disabled={Boolean(activeConfirm.loading)}
                 onClick={(e) => {
                   e.preventDefault()
-                  void activeConfirm.onConfirm()
+                  if (confirmDialog === "account") {
+                    void handleDeleteAccount()
+                  } else {
+                    void activeConfirm.onConfirm?.()
+                  }
                 }}
               >
                 {activeConfirm.loading ? (
@@ -857,7 +883,8 @@ export function SettingsDialog({
       </AlertDialog>
 
       {/* Avatar Crop & Edit Dialog */}
-      <AvatarCropDialog
+      {cropDialogOpen && <AvatarCropDialog
+        key={cropImageSrc}
         open={cropDialogOpen}
         imageSrc={cropImageSrc}
         hasExistingImage={Boolean(form.avatarUrl || saved.avatarUrl)}
@@ -872,7 +899,7 @@ export function SettingsDialog({
         }}
         onCropSave={handleSaveAvatar}
         onRemove={handleRemoveAvatar}
-      />
+      />}
     </>
   )
 }
@@ -925,21 +952,6 @@ function AvatarCropDialog({
     setRotation(0)
   }
 
-  // Reset state when dialog opens or imageSrc changes
-  useEffect(() => {
-    if (open) {
-      setCurrentImageSrc(imageSrc)
-      setImageLoading(true)
-      handleReset()
-      setIsDragging(false)
-      setIsSaving(false)
-      setIsRemoving(false)
-      setCropError(null)
-      pointersRef.current.clear()
-      pinchDistRef.current = null
-    }
-  }, [open, imageSrc])
-
   const adjustZoom = (delta: number) => setZoom((prev) => clamp(+(prev + delta).toFixed(2), 1, 3))
 
   // Calculate effective dimensions based on rotation
@@ -958,13 +970,12 @@ function AvatarCropDialog({
   const maxPanX = Math.max(0, (effW * scale - CROP_SIZE) / 2)
   const maxPanY = Math.max(0, (effH * scale - CROP_SIZE) / 2)
 
-  // Clamp position within bounds when zoom/rotation changes
-  useEffect(() => {
-    setPosition((prev) => ({
-      x: clamp(prev.x, -maxPanX, maxPanX),
-      y: clamp(prev.y, -maxPanY, maxPanY),
-    }))
-  }, [maxPanX, maxPanY])
+  // Keep the preview and exported crop in bounds before either is rendered.
+  const boundedX = clamp(position.x, -maxPanX, maxPanX)
+  const boundedY = clamp(position.y, -maxPanY, maxPanY)
+  if (position.x !== boundedX || position.y !== boundedY) {
+    setPosition({ x: boundedX, y: boundedY })
+  }
 
   // Non-passive wheel event listener for smooth zoom without console warnings
   useEffect(() => {
@@ -1149,10 +1160,13 @@ function AvatarCropDialog({
             )}
 
             {currentImageSrc && (
-              <img
+              <Image
                 ref={imageRef}
                 src={currentImageSrc}
                 alt="Crop preview"
+                unoptimized
+                width={naturalSize.width || CROP_SIZE}
+                height={naturalSize.height || CROP_SIZE}
                 crossOrigin="anonymous"
                 draggable={false}
                 onLoad={(e) => {

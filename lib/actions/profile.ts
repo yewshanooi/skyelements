@@ -1,6 +1,5 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserProfile, CUSTOM_AVATAR_METADATA_KEY, type UserProfile } from '@/lib/profile';
@@ -118,6 +117,6 @@ export async function deleteAccount(): Promise<void> {
     throw new Error(`Failed to permanently delete your account: ${error.message}`);
   }
 
-  await supabase.auth.signOut();
-  redirect('/');
+  // Return to the caller so it can close the dialogs and clear browser auth state.
+  await supabase.auth.signOut({ scope: 'local' });
 }
