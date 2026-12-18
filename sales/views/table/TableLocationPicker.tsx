@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { useTablePopover } from './useTablePopover';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import type { FC, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
@@ -29,13 +30,6 @@ interface TableLocationPickerProps {
   onClose: () => void;
 }
 
-interface PopoverPosition {
-  top?: number;
-  bottom?: number;
-  left: number;
-  placement: 'bottom' | 'top';
-}
-
 export const TableLocationPicker: FC<TableLocationPickerProps> = ({
   sale,
   onSaveLocation,
@@ -57,14 +51,12 @@ export const TableLocationPicker: FC<TableLocationPickerProps> = ({
   const [isLocating, setIsLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [position, setPosition] = useState<PopoverPosition | null>(null);
 
   // Offline matches show instantly; the network is only hit once the user actually types.
   const { suggestions, isLoading } = useLocationSearch(searchQuery, viewMode === 'search' && hasTyped);
   const highlighted = Math.min(activeIndex, suggestions.length - 1);
 
-  const anchorRef = useRef<HTMLSpanElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { anchorRef, popoverRef: containerRef, position } = useTablePopover('location', onClose);
   const miniMapRef = useRef<HTMLDivElement>(null);
   const hasTypedRef = useRef(false);
   const onSaveRef = useRef(onSaveLocation);
@@ -89,82 +81,6 @@ export const TableLocationPicker: FC<TableLocationPickerProps> = ({
     });
     return () => controller.abort();
   }, [sale.location, pinCoords]);
-
-  const computePosition = useCallback(() => {
-    const anchor = anchorRef.current?.parentElement || anchorRef.current;
-    if (!anchor) return;
-    const parentRect = anchor.getBoundingClientRect();
-    if (parentRect.width === 0 && parentRect.height === 0) return;
-
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const preferredWidth = viewportWidth < 640 ? 270 : 285;
-    const popoverWidth = containerRef.current?.offsetWidth || preferredWidth;
-    const popoverHeight = containerRef.current?.offsetHeight || 320;
-
-    const spaceBelow = viewportHeight - parentRect.bottom;
-    const spaceAbove = parentRect.top;
-
-    let placement: 'bottom' | 'top' = 'bottom';
-    if (spaceBelow < Math.min(popoverHeight, 330) && (spaceAbove > spaceBelow || spaceAbove > 200)) {
-      placement = 'top';
-    }
-
-    let left = parentRect.left;
-    if (left + popoverWidth > viewportWidth - 12) {
-      left = parentRect.right - popoverWidth;
-    }
-    left = Math.max(12, Math.min(left, viewportWidth - popoverWidth - 12));
-
-    const next: PopoverPosition =
-      placement === 'top'
-        ? { bottom: viewportHeight - parentRect.top + 4, left, placement }
-        : { top: parentRect.bottom + 4, left, placement };
-
-    // Scroll events fire constantly; skip the re-render when nothing moved.
-    setPosition((prev) =>
-      prev &&
-      prev.placement === next.placement &&
-      prev.left === next.left &&
-      prev.top === next.top &&
-      prev.bottom === next.bottom
-        ? prev
-        : next
-    );
-  }, []);
-
-  useLayoutEffect(() => {
-    computePosition();
-  }, [computePosition, viewMode, suggestions.length]);
-
-  useEffect(() => {
-    window.addEventListener('resize', computePosition);
-    window.addEventListener('scroll', computePosition, true);
-    return () => {
-      window.removeEventListener('resize', computePosition);
-      window.removeEventListener('scroll', computePosition, true);
-    };
-  }, [computePosition]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (containerRef.current?.contains(target)) return;
-      if (anchorRef.current?.parentElement?.contains(target)) return;
-      onClose();
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-
-    document.addEventListener('mousedown', handleClickOutside, true);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside, true);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose]);
 
   // Mini map. maplibre-gl is loaded on demand so it is not part of the table / modal bundle.
   const isPositioned = position !== null;

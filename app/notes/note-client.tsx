@@ -9,8 +9,8 @@ import {
   updateNote,
   type Note,
 } from "./note-actions";
-import { Editor } from "@/components/blocks/editor-00/editor";
-import { nodes } from "@/components/blocks/editor-00/nodes";
+import { Editor } from "@/components/editor/editor";
+import { nodes } from "@/components/editor/nodes";
 
 interface NoteClientProps {
   noteId?: string | null;

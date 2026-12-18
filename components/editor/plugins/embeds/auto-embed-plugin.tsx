@@ -16,11 +16,11 @@ import {
   URL_MATCHER,
 } from "@lexical/react/LexicalAutoEmbedPlugin"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { PopoverPortal } from "@radix-ui/react-popover"
+import { Popover as RadixPopover } from "radix-ui"
 import type { LexicalEditor } from "lexical"
 import { SquarePlay } from "lucide-react"
 
-import { useEditorModal } from "@/components/editor/editor-hooks/use-modal"
+import { useEditorModal } from "@/components/editor/use-modal"
 import { INSERT_YOUTUBE_COMMAND } from "@/components/editor/plugins/embeds/youtube-plugin"
 import {
   AlertDialog,
@@ -223,7 +223,7 @@ export function AutoEmbedPlugin(): JSX.Element {
         ) => {
           return anchorElementRef.current ? (
             <Popover open={true}>
-              <PopoverPortal container={anchorElementRef.current}>
+              <RadixPopover.Portal container={anchorElementRef.current}>
                 <div className="-translate-y-full transform">
                   <PopoverTrigger />
                   <PopoverContent
@@ -251,7 +251,7 @@ export function AutoEmbedPlugin(): JSX.Element {
                     </Command>
                   </PopoverContent>
                 </div>
-              </PopoverPortal>
+              </RadixPopover.Portal>
             </Popover>
           ) : null
         }}

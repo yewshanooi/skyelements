@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo, useRef } from 'react';
+import { useCalendar } from '@/sales/hooks/useCalendar';
+import { useState, useRef } from 'react';
 import type { FC, ChangeEvent, KeyboardEvent, MouseEvent } from 'react';
 import type { DateFilterConfig } from '@/sales/types/filter';
 import {
@@ -13,7 +14,6 @@ import {
   parseDateString,
   formatDateDisplay,
   formatDateInput,
-  generateCalendarGrid,
   skipDateSeparatorOnDelete,
   MONTH_NAMES_SHORT as MONTH_NAMES,
   DAYS_OF_WEEK,
@@ -64,48 +64,10 @@ export const NotionDatePicker: FC<NotionDatePickerProps> = ({
   }
 
   // Month and Year navigation state
-  const initialDate = useMemo(() => {
-    if (startDate) {
-      const parsed = new Date(startDate);
-      if (!isNaN(parsed.getTime())) return parsed;
-    }
-    return new Date();
-  }, [startDate]);
-
-  const [navYear, setNavYear] = useState<number>(initialDate.getFullYear());
-  const [navMonth, setNavMonth] = useState<number>(initialDate.getMonth());
-
-  const navigateToDate = (dateStr: string) => {
-    const [year, month] = dateStr.split('-').map(Number);
-    setNavYear(year);
-    setNavMonth(month - 1);
-  };
-
-  const handlePrevMonth = () => {
-    if (navMonth === 0) {
-      setNavMonth(11);
-      setNavYear((y) => y - 1);
-    } else {
-      setNavMonth((m) => m - 1);
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (navMonth === 11) {
-      setNavMonth(0);
-      setNavYear((y) => y + 1);
-    } else {
-      setNavMonth((m) => m + 1);
-    }
-  };
-
-  const handleJumpToday = () => {
-    const today = new Date();
-    setNavYear(today.getFullYear());
-    setNavMonth(today.getMonth());
-  };
-
-  const gridCells = useMemo(() => generateCalendarGrid(navYear, navMonth), [navYear, navMonth]);
+  const {
+    navYear, navMonth, gridCells, navigateToDate,
+    handlePrevMonth, handleNextMonth, handleJumpToday
+  } = useCalendar(startDate);
 
   // Handle clicking a date cell in calendar
   const handleSelectDate = (dateStr: string) => {

@@ -26,7 +26,7 @@ import { NotionFilterBar } from '@/sales/filters/NotionFilterBar';
 import { filterSales, DEFAULT_EMPTY_FILTERS, type FilterState } from '@/sales/lib/filterUtils';
 import { useSalesSettings, useSyncSetting } from '@/sales/context/SettingsContext';
 import { useOptionsStore } from '@/sales/context/OptionsContext';
-import { useDragAutoScroll } from '@/hooks/useDragAutoScroll';
+import { useDragAutoScroll } from '@/sales/hooks/useDragAutoScroll';
 import type {
   WidgetConfig,
   WidgetWidth,

@@ -1,11 +1,11 @@
 'use client';
 
+import { sortByPinned } from "@/lib/utils";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { NotebookPen } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { NoteClient } from "./note-client";
-import { listNotes, deleteNote, deleteAllNotes, createNote, togglePinNote, type Note } from "./note-actions";
-import type { UserProfile } from "@/lib/profile";
+import { listNotes, deleteNote, createNote, togglePinNote, type Note } from "./note-actions";
 import { Button } from "@/components/ui/button";
 import {
   Breadcrumb,
@@ -19,26 +19,12 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function sortByPinned<T extends { is_pinned: boolean; updated_at: string }>(items: T[]): T[] {
-  return [...items].sort((a, b) => {
-    if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-    return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
-  });
-}
-
 interface PageClientProps {
-  user: UserProfile;
-  signout?: () => Promise<void>;
   initialNotes?: Note[];
   initialActiveNote?: Note | null;
 }
 
-export function PageClient({ user, signout, initialNotes, initialActiveNote }: PageClientProps) {
-  const [profile, setProfile] = useState(user);
+export function PageClient({ initialNotes, initialActiveNote }: PageClientProps) {
   const [notes, setNotes] = useState<Note[]>(initialNotes ?? []);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(
     initialNotes && initialNotes.length > 0 ? initialNotes[0].id : null
@@ -92,18 +78,6 @@ export function PageClient({ user, signout, initialNotes, initialActiveNote }: P
       setIsLoading(false);
     }
   }, [initialNotes]);
-
-  // Sync profile when updated from mini app header settings
-  useEffect(() => {
-    const handleProfileSync = (e: Event) => {
-      const customEvent = e as CustomEvent<UserProfile>;
-      if (customEvent.detail) {
-        setProfile(customEvent.detail);
-      }
-    };
-    window.addEventListener("skyelements:profile-updated", handleProfileSync);
-    return () => window.removeEventListener("skyelements:profile-updated", handleProfileSync);
-  }, []);
 
   // Listen for notes cleared event from settings dialog
   useEffect(() => {
@@ -187,33 +161,17 @@ export function PageClient({ user, signout, initialNotes, initialActiveNote }: P
     }
   }, [activeNoteId, notes]);
 
-  const handleDeleteAllNotes = useCallback(async () => {
-    try {
-      setInitialNote(null);
-      await deleteAllNotes();
-      // Show empty state
-      setNotes([]);
-      setActiveNoteId(null);
-      setNoteTitle("Notes");
-    } catch (error) {
-      console.error('Failed to delete all notes:', error);
-    }
-  }, []);
-
   return (
     <div className="h-full w-full overflow-hidden flex flex-col flex-1 min-h-0">
       <SidebarProvider className="h-full w-full overflow-hidden">
         <AppSidebar
-          user={profile}
-          onProfileUpdated={setProfile}
-          signout={signout}
-          notes={notes}
-          activeNoteId={activeNoteId}
-          onSelectNote={handleSelectNote}
-          onDeleteNote={handleDeleteNote}
-          onNewNote={handleNewNote}
-          onTogglePinNote={handleTogglePinNote}
-          onDeleteAllNotes={handleDeleteAllNotes}
+          kind="note"
+          items={notes}
+          activeId={activeNoteId}
+          onSelect={handleSelectNote}
+          onDelete={handleDeleteNote}
+          onNew={handleNewNote}
+          onTogglePin={handleTogglePinNote}
         />
         <SidebarInset className="overflow-hidden">
           <header className="flex h-12 shrink-0 items-center gap-2 bg-background">

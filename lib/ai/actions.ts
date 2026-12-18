@@ -2,14 +2,16 @@
 
 import { GoogleGenAI, Content, ThinkingLevel, type ThinkingConfig } from '@google/genai';
 import {
+  AI_DAILY_REQUEST_LIMITS,
+  type AiDailyUsage,
+  type AiModelId,
   ALLOWED_MODEL_IDS,
   DEFAULT_THINKING_EFFORT,
   normalizeThinkingEffort,
   type ThinkingEffort,
-} from '@/lib/models';
+} from '@/lib/ai/models';
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { AI_DAILY_REQUEST_LIMITS, type AiDailyUsage, type AiModelId } from './limits';
 import { AI_TOOLS, executeAiTool } from './tools';
 import { loadUserSalesOptions } from '@/sales/lib/optionLookup';
 import { getPacificCalendarDate } from '@/sales/lib/dateUtils';

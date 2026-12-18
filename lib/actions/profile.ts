@@ -2,9 +2,8 @@
 
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getUserProfile, CUSTOM_AVATAR_METADATA_KEY, type UserProfile } from '@/lib/profile';
+import { getUserProfile, CUSTOM_AVATAR_METADATA_KEY, MAX_DISPLAY_NAME_LENGTH, type UserProfile } from '@/lib/profile';
 
-const MAX_DISPLAY_NAME_LENGTH = 80;
 const MAX_SYSTEM_INSTRUCTION_LENGTH = 4000;
 const USER_STORAGE_BUCKETS = ['avatars', 'chat-uploads', 'chat-images', 'invoices'] as const;
 

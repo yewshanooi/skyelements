@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import {
+  Bot,
+  StickyNote,
   MoreHorizontal,
   Trash2,
-  StickyNote,
   Plus,
   Pin,
   PinOff,
@@ -41,111 +42,112 @@ import {
   AlertDialogTitle,
   AlertDialogMedia,
 } from "@/components/ui/alert-dialog";
-import type { Note } from "@/app/notes/note-actions";
-import type { UserProfile } from "@/lib/profile";
 
-// ---------------------------------------------------------------------------
-// NavNotes Section
-// ---------------------------------------------------------------------------
+interface AppSidebarProps {
+  kind: "chat" | "note";
+  items: readonly { id: string; title: string; is_pinned: boolean; updated_at: string }[];
+  activeId: string | null;
+  onNew: () => void;
+  onSelect: (id: string) => void;
+  onDelete: (id: string) => void;
+  onTogglePin: (id: string, pinned: boolean) => void | Promise<void>;
+}
 
-export function NavNotes({
-  notes,
-  activeNoteId,
-  onSelectNote,
-  onDeleteNote,
-  onNewNote,
-  onTogglePinNote,
-}: {
-  notes: {
-    id: string;
-    name: string;
-    isPinned?: boolean;
-    updatedAt: string;
-  }[];
-  activeNoteId?: string | null;
-  onSelectNote?: (noteId: string) => void;
-  onDeleteNote?: (noteId: string) => void;
-  onNewNote?: () => void;
-  onTogglePinNote?: (noteId: string, currentPinStatus: boolean) => void | Promise<void>;
-}) {
+export function AppSidebar({
+  kind, items, activeId, onNew, onSelect, onDelete, onTogglePin,
+}: AppSidebarProps) {
+  const isChat = kind === "chat";
+  const addLabel = isChat ? "New chat" : "Add a note";
   const { isMobile } = useSidebar();
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   return (
     <>
-      <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-        <SidebarGroupLabel>Notes</SidebarGroupLabel>
-        <SidebarGroupAction title="Add a note" onClick={onNewNote}>
-          <Plus /> <span className="sr-only">Add a note</span>
-        </SidebarGroupAction>
-        <SidebarMenu>
-          {notes.length === 0 ? (
-            <SidebarMenuItem>
-              <SidebarMenuButton disabled>
-                <span className="text-muted-foreground text-xs">Your notes will show up here.</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ) : (
-            notes.map((item) => (
-              <SidebarMenuItem key={item.id}>
-                <SidebarMenuButton
-                  isActive={activeNoteId === item.id}
-                  onClick={() => onSelectNote?.(item.id)}
-                >
-                  <StickyNote className="h-4 w-4" />
-                  <span>{item.name}</span>
-                </SidebarMenuButton>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <SidebarMenuAction showOnHover={!item.isPinned} className="group/action">
-                      {item.isPinned ? (
-                        <>
-                          <Pin className="h-4 w-4 text-muted-foreground group-hover/menu-item:hidden group-data-[state=open]/action:hidden" />
-                          <MoreHorizontal className="h-4 w-4 hidden group-hover/menu-item:block group-data-[state=open]/action:block" />
-                        </>
-                      ) : (
-                        <MoreHorizontal />
-                      )}
-                      <span className="sr-only">More</span>
-                    </SidebarMenuAction>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    className="w-48"
-                    side={isMobile ? "bottom" : "right"}
-                    align={isMobile ? "end" : "start"}
-                  >
-                    <DropdownMenuItem
-                      className="cursor-pointer"
-                      onClick={() => onTogglePinNote?.(item.id, item.isPinned || false)}
+      <Sidebar variant="sidebar">
+        <SidebarContent>
+          <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+            <SidebarGroupLabel>{isChat ? "Chats" : "Notes"}</SidebarGroupLabel>
+            <SidebarGroupAction title={addLabel} onClick={onNew}>
+              <Plus /> <span className="sr-only">{addLabel}</span>
+            </SidebarGroupAction>
+            <SidebarMenu>
+              {items.length === 0 ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton disabled>
+                    <span className="text-muted-foreground text-xs">Your {kind}s will show up here.</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : (
+                items.map((item) => (
+                  <SidebarMenuItem key={item.id}>
+                    <SidebarMenuButton
+                      isActive={activeId === item.id}
+                      onClick={() => onSelect(item.id)}
                     >
-                      {item.isPinned ? <PinOff /> : <Pin />}
-                      <span>{item.isPinned ? "Unpin" : "Pin"}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="cursor-pointer"
-                      variant="destructive"
-                      onClick={() => setPendingDeleteId(item.id)}
-                    >
-                      <Trash2 className="text-muted-foreground" />
-                      <span>Delete</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
-                      {new Date(item.updatedAt).toLocaleString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </DropdownMenuLabel>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </SidebarMenuItem>
-            ))
-          )}
-        </SidebarMenu>
-      </SidebarGroup>
+                      {isChat ? <Bot /> : <StickyNote className="h-4 w-4" />}
+                      <span>{item.title || `New ${kind}`}</span>
+                    </SidebarMenuButton>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <SidebarMenuAction showOnHover={!item.is_pinned} className="group/action">
+                          {item.is_pinned ? (
+                            <>
+                              <Pin className="h-4 w-4 text-muted-foreground group-hover/menu-item:hidden group-data-[state=open]/action:hidden" />
+                              <MoreHorizontal className="h-4 w-4 hidden group-hover/menu-item:block group-data-[state=open]/action:block" />
+                            </>
+                          ) : (
+                            <MoreHorizontal />
+                          )}
+                          <span className="sr-only">More</span>
+                        </SidebarMenuAction>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        className="w-48"
+                        side={isMobile ? "bottom" : "right"}
+                        align={isMobile ? "end" : "start"}
+                      >
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => onTogglePin(item.id, item.is_pinned)}
+                        >
+                          {item.is_pinned ? <PinOff /> : <Pin />}
+                          <span>{item.is_pinned ? "Unpin" : "Pin"}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          variant="destructive"
+                          onClick={() => setPendingDeleteId(item.id)}
+                        >
+                          <Trash2 className="text-muted-foreground" />
+                          <span>Delete</span>
+                        </DropdownMenuItem>
+                        {isChat && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
+                              Skye is AI and can make mistakes.
+                            </DropdownMenuLabel>
+                          </>
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
+                          {new Date(item.updated_at).toLocaleString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </DropdownMenuLabel>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </SidebarMenuItem>
+                ))
+              )}
+            </SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
 
       <AlertDialog
         open={pendingDeleteId !== null}
@@ -158,9 +160,9 @@ export function NavNotes({
             <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
               <Trash2 />
             </AlertDialogMedia>
-            <AlertDialogTitle>Delete note?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {kind}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Once you delete a note, it&apos;s gone forever.
+              Once you delete a {kind}, it&apos;s gone forever.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -168,8 +170,10 @@ export function NavNotes({
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
-                onDeleteNote?.(pendingDeleteId!);
-                setPendingDeleteId(null);
+                if (pendingDeleteId) {
+                  onDelete(pendingDeleteId);
+                  setPendingDeleteId(null);
+                }
               }}
             >
               Delete
@@ -178,60 +182,5 @@ export function NavNotes({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main AppSidebar Component
-// ---------------------------------------------------------------------------
-
-export function AppSidebar({
-  user,
-  signout,
-  onDeleteAllNotes,
-  notes,
-  activeNoteId,
-  onSelectNote,
-  onDeleteNote,
-  onNewNote,
-  onTogglePinNote,
-  onProfileUpdated,
-  ...props
-}: React.ComponentProps<typeof Sidebar> & {
-  user: UserProfile;
-  signout?: () => Promise<void>;
-  onDeleteAllNotes?: () => Promise<void>;
-  notes?: Note[];
-  activeNoteId?: string | null;
-  onSelectNote?: (noteId: string) => void;
-  onDeleteNote?: (noteId: string) => void;
-  onNewNote?: () => void;
-  onTogglePinNote?: (noteId: string, currentPinStatus: boolean) => void | Promise<void>;
-  onProfileUpdated?: (profile: UserProfile) => void;
-}) {
-  const noteItems = useMemo(
-    () =>
-      (notes ?? []).map((note) => ({
-        id: note.id,
-        name: note.title || "New note",
-        isPinned: note.is_pinned,
-        updatedAt: note.updated_at,
-      })),
-    [notes]
-  );
-
-  return (
-    <Sidebar variant="sidebar" {...props}>
-      <SidebarContent>
-        <NavNotes
-          notes={noteItems}
-          activeNoteId={activeNoteId}
-          onSelectNote={onSelectNote}
-          onDeleteNote={onDeleteNote}
-          onNewNote={onNewNote}
-          onTogglePinNote={onTogglePinNote}
-        />
-      </SidebarContent>
-    </Sidebar>
   );
 }

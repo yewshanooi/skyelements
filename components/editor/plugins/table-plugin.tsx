@@ -33,7 +33,7 @@ import {
   LexicalNode,
 } from "lexical"
 
-import { invariant } from "@/components/editor/shared/invariant"
+import { invariant } from "@/components/editor/utils/invariant"
 import {
   AlertDialog,
   AlertDialogAction,

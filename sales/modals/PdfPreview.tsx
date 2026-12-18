@@ -41,9 +41,11 @@ export function PdfPreview({ url, printTitle, onLoadingChange, onPrintReady }: P
   const [containerWidth, setContainerWidth] = useState(0);
   const [status, setStatus] = useState<PreviewStatus>({ type: 'ready', pageCount: 0 });
 
-  onLoadingChangeRef.current = onLoadingChange;
-  onPrintReadyRef.current = onPrintReady;
-  printTitleRef.current = printTitle;
+  useLayoutEffect(() => {
+    onLoadingChangeRef.current = onLoadingChange;
+    onPrintReadyRef.current = onPrintReady;
+    printTitleRef.current = printTitle;
+  }, [onLoadingChange, onPrintReady, printTitle]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;

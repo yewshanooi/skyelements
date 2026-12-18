@@ -10,7 +10,7 @@ import { filterSales, hasActiveFilters, type FilterState } from '@/sales/lib/fil
 import { formatDayMonth } from '@/sales/lib/dateUtils';
 import { useOptionsStore } from '@/sales/context/OptionsContext';
 import { getTagColorHex } from '@/sales/lib/optionTypes';
-import { useDragAutoScroll } from '@/hooks/useDragAutoScroll';
+import { useDragAutoScroll } from '@/sales/hooks/useDragAutoScroll';
 
 interface KanbanBoardViewProps {
   sales: SaleItem[];

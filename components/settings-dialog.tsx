@@ -61,7 +61,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile"
 import { createClient } from "@/lib/supabase/client"
 import { deleteAccount, updateProfile } from "@/lib/actions/profile"
-import type { UserProfile } from "@/lib/profile"
+import { MAX_DISPLAY_NAME_LENGTH, type UserProfile } from "@/lib/profile"
 import { signout as authSignout } from "@/lib/actions/auth"
 import { deleteAllAiChats as apiDeleteAllChats, getAiDailyUsage as apiGetAiDailyUsage } from "@/lib/ai/actions"
 import { deleteAllNotes as apiDeleteAllNotes } from "@/app/notes/note-actions"
@@ -70,7 +70,7 @@ import {
   AI_USAGE_UPDATED_EVENT,
   type AiDailyUsage,
   type AiModelId,
-} from "@/lib/ai/limits"
+} from "@/lib/ai/models"
 
 interface SettingsDialogProps {
   open: boolean
@@ -556,7 +556,7 @@ export function SettingsDialog({
                     aria-label="Name"
                     className="min-w-0 flex-1 text-sm"
                     value={form.displayName}
-                    maxLength={80}
+                    maxLength={MAX_DISPLAY_NAME_LENGTH}
                     placeholder="What should we call you?"
                     onChange={(e) => {
                       setForm((prev) => ({ ...prev, displayName: e.target.value }))

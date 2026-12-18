@@ -36,7 +36,7 @@ import {
   ImageNode,
   ImagePayload,
 } from "@/components/editor/nodes/image-node"
-import { CAN_USE_DOM } from "@/components/editor/shared/can-use-dom"
+import { CAN_USE_DOM } from "@/components/editor/utils/can-use-dom"
 import {
   AlertDialog,
   AlertDialogAction,

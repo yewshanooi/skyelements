@@ -1,3 +1,5 @@
+export const MAX_DISPLAY_NAME_LENGTH = 80;
+
 export type UserProfile = {
   id: string;
   email: string;
