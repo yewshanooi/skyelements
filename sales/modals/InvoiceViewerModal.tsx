@@ -87,6 +87,7 @@ function InvoiceContent({ sale, onClose }: { sale: SaleItem; onClose: () => void
   const [resolvedUrl, setResolvedUrl] = useState<string>(invoiceUrl);
   const [isLoadingUrl, setIsLoadingUrl] = useState<boolean>(Boolean(invoiceUrl));
   const [isPdfLoading, setIsPdfLoading] = useState(false);
+  const [printFailed, setPrintFailed] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const [isPdfPrintReady, setIsPdfPrintReady] = useState(false);
   const pdfPrintHandlerRef = useRef<(() => Promise<void>) | null>(null);
@@ -135,6 +136,7 @@ function InvoiceContent({ sale, onClose }: { sale: SaleItem; onClose: () => void
   const handlePrint = async () => {
     if (isLoadingUrl || isPrinting || !safeResolvedUrl) return;
 
+    setPrintFailed(false);
     setIsPrinting(true);
     try {
       if (isPdf) {
@@ -142,9 +144,10 @@ function InvoiceContent({ sale, onClose }: { sale: SaleItem; onClose: () => void
         if (!printPdf) return;
         await printPdf();
       } else {
-        printImageDocument(safeResolvedUrl, invoiceName);
+        await printImageDocument(safeResolvedUrl, invoiceName);
       }
     } catch (error) {
+      setPrintFailed(true);
       console.error('Could not print invoice:', error);
     } finally {
       setIsPrinting(false);
@@ -207,6 +210,12 @@ function InvoiceContent({ sale, onClose }: { sale: SaleItem; onClose: () => void
             </button>
           </div>
         </div>
+
+        {printFailed && (
+          <p role="alert" className="px-4 pt-3 text-sm text-red-600 dark:text-red-400">
+            Could not print this invoice. Try again or open it in a new tab.
+          </p>
+        )}
 
         {/* Invoice Preview Body */}
         <div className="p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 sm:space-y-6 invoice-printable-content">

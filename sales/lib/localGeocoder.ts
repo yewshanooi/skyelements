@@ -142,6 +142,11 @@ interface Hit {
   len: number;
 }
 
+function readCoordinates(query: string) {
+  const point = extractEmbeddedCoordinates(query);
+  return point && isReasonableCoordinates(point.lat, point.lng) ? point : null;
+}
+
 /**
  * Resolve free text to a known place. Returns base (un-jittered) coordinates.
  * Precedence: embedded coordinates > landmark > town > state > postcode.
@@ -149,8 +154,8 @@ interface Hit {
 export function resolveLocally(address: string): LocalMatch | null {
   if (!address || !address.trim()) return null;
 
-  const embedded = extractEmbeddedCoordinates(address);
-  if (embedded && isReasonableCoordinates(embedded.lat, embedded.lng)) {
+  const embedded = readCoordinates(address);
+  if (embedded) {
     return { ...embedded, level: 'coordinates', exact: true };
   }
 
@@ -252,6 +257,10 @@ function nearestTown(c: LocationCoordinates, maxKm: number): Entry | null {
 
 /** Instant autocomplete from the offline index (prefix, word-prefix and contained matches). */
 export function searchLocal(query: string, limit = 8): LocalSuggestion[] {
+  // Tokenizing first can turn the fractional part of a coordinate into a postcode.
+  const point = readCoordinates(query);
+  if (point) return [{ ...point, displayName: query.trim(), strong: true }];
+
   const tokens = tokenize(query);
   const q = tokens.join(' ');
   if (q.length < 2) return [];

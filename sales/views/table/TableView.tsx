@@ -18,12 +18,11 @@ import {
 import type { SaleItem, SortField, SortOrder } from '@/sales/types';
 import { TagPill } from '@/sales/views/table/TagPill';
 import { NotionFilterBar } from '@/sales/filters/NotionFilterBar';
-import { filterSales, type FilterState } from '@/sales/lib/filterUtils';
+import { sortSales, type FilterState } from '@/sales/lib/filterUtils';
 import { formatDateDisplay } from '@/sales/lib/dateUtils';
 import { TableOptionPicker } from '@/sales/views/table/TableOptionPicker';
 import { TableDatePicker } from '@/sales/views/table/TableDatePicker';
 import { FormulaModal } from '@/sales/modals/FormulaModal';
-import { evaluateSalesFormula } from '@/sales/lib/formulaEngine';
 import {
   useFormulaSetting,
   useSalesSettings,
@@ -119,6 +118,7 @@ const TABLE_COLUMNS: {
 
 interface TableViewProps {
   sales: SaleItem[];
+  filteredSales: SaleItem[];
   filters: FilterState;
   onFiltersChange: (filters: FilterState) => void;
   sortField?: SortField;
@@ -136,6 +136,7 @@ interface TableViewProps {
 
 export const TableView: FC<TableViewProps> = ({
   sales,
+  filteredSales,
   filters,
   onFiltersChange,
   sortField = 'date',
@@ -336,34 +337,10 @@ export const TableView: FC<TableViewProps> = ({
     }
   };
 
-  // High-performance Schwartzian transform sorting (precomputes sort keys once in O(N))
-  const filteredAndSortedSales = useMemo(() => {
-    const matched = filterSales(sales, filters);
-    if (matched.length <= 1) return matched;
-
-    const mapped = matched.map((sale) => {
-      let val: string | number = (sale[sortField] as string | number) ?? '';
-
-      if (sortField === 'sales') {
-        val = evaluateSalesFormula(customFormula, sale);
-      } else if (sortField === 'date') {
-        val = sale.date ? new Date(sale.date).getTime() : 0;
-        if (isNaN(val)) val = 0;
-      } else if (typeof val === 'string') {
-        val = val.toLowerCase();
-      }
-
-      return { sale, val };
-    });
-
-    mapped.sort((a, b) => {
-      if (a.val < b.val) return sortOrder === 'asc' ? -1 : 1;
-      if (a.val > b.val) return sortOrder === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-    return mapped.map((m) => m.sale);
-  }, [sales, sortField, sortOrder, filters, customFormula]);
+  const filteredAndSortedSales = useMemo(
+    () => sortSales(filteredSales, sortField, sortOrder),
+    [filteredSales, sortField, sortOrder]
+  );
 
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -399,13 +376,7 @@ export const TableView: FC<TableViewProps> = ({
     }
 
     if (sale[field] !== parsedVal) {
-      if (field === 'subtotal' || field === 'cost' || field === 'quantity') {
-        const updatedSale = { ...sale, [field]: parsedVal };
-        const calculatedSales = evaluateSalesFormula(customFormula, updatedSale);
-        await onUpdateSale(sale.id, { [field]: parsedVal, sales: calculatedSales });
-      } else {
-        await onUpdateSale(sale.id, { [field]: parsedVal });
-      }
+      await onUpdateSale(sale.id, { [field]: parsedVal });
     }
     setEditingCell(null);
   };
@@ -468,7 +439,7 @@ export const TableView: FC<TableViewProps> = ({
       const s = filteredAndSortedSales[i];
       subtotal += s.subtotal || 0;
       cost += s.cost || 0;
-      netSales += evaluateSalesFormula(customFormula, s);
+      netSales += s.sales;
       qty += s.quantity || 0;
     }
 
@@ -478,7 +449,7 @@ export const TableView: FC<TableViewProps> = ({
       totalSales: netSales,
       totalQuantity: qty,
     };
-  }, [filteredAndSortedSales, customFormula]);
+  }, [filteredAndSortedSales]);
 
   const renderSortIcon = (field: SortField) => {
     if (sortField !== field) {
@@ -674,9 +645,6 @@ export const TableView: FC<TableViewProps> = ({
                     activeDatePickerSaleId === sale.id ||
                     activeLocationPickerSaleId === sale.id ||
                     activeInvoiceDialogSaleId === sale.id;
-
-                  // Dynamically evaluate formula if custom formula is present
-                  const displaySales = evaluateSalesFormula(customFormula, sale);
 
                   return (
                     <tr
@@ -897,7 +865,7 @@ export const TableView: FC<TableViewProps> = ({
                         title="Click to view or customize formula"
                       >
                         <div className="w-full flex items-center justify-end min-h-[22px] min-w-0">
-                          <span className="truncate">{displaySales.toFixed(2)}</span>
+                          <span className="truncate">{sale.sales.toFixed(2)}</span>
                         </div>
                       </td>
 
@@ -1075,18 +1043,7 @@ export const TableView: FC<TableViewProps> = ({
         onClose={() => setIsFormulaModalOpen(false)}
         sales={sales}
         currentFormula={customFormula}
-        onSaveFormula={(newFormula) => {
-          setCustomFormula(newFormula);
-          // If onUpdateSale is available, we can also sync the evaluated sales values
-          if (onUpdateSale) {
-            sales.forEach((s) => {
-              const val = evaluateSalesFormula(newFormula, s);
-              if (val !== s.sales) {
-                onUpdateSale(s.id, { sales: val });
-              }
-            });
-          }
-        }}
+        onSaveFormula={setCustomFormula}
       />
     </div>
   );

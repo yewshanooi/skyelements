@@ -23,7 +23,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { NotionFilterBar } from '@/sales/filters/NotionFilterBar';
-import { filterSales, DEFAULT_EMPTY_FILTERS, type FilterState } from '@/sales/lib/filterUtils';
+import { DEFAULT_EMPTY_FILTERS, type FilterState } from '@/sales/lib/filterUtils';
 import { useSalesSettings, useSyncSetting } from '@/sales/context/SettingsContext';
 import { useOptionsStore } from '@/sales/context/OptionsContext';
 import { useDragAutoScroll } from '@/sales/hooks/useDragAutoScroll';
@@ -73,7 +73,7 @@ import { TopItemsWidget } from './widgets/TopItemsWidget';
 import { AIInsightButton, AIInsightWidget, useAIInsight } from './widgets/AIInsightWidget';
 
 interface ChartViewProps {
-  sales: SaleItem[];
+  filteredSales: SaleItem[];
   userId?: string;
   filters: FilterState;
   initialSalesInsight?: string | null;
@@ -252,7 +252,7 @@ const WIDGET_CONFIG_MAP = new Map(ALL_WIDGET_CONFIGS.map((w) => [w.id, w]));
 
 
 export const ChartView: FC<ChartViewProps> = ({
-  sales,
+  filteredSales,
   userId,
   filters,
   initialSalesInsight,
@@ -392,9 +392,6 @@ export const ChartView: FC<ChartViewProps> = ({
   // Save layout changes to the user's account
   useSyncSetting('chartLayout', layout as unknown as Record<string, unknown>);
 
-
-  // Filtered dataset
-  const filteredSales = useMemo(() => filterSales(sales, filters), [sales, filters]);
 
   // High-performance single-pass KPI calculations
   const kpiStats = useMemo(() => computeKpiStats(filteredSales), [filteredSales]);

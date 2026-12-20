@@ -28,7 +28,7 @@ import { formatDateDisplay } from '@/sales/lib/dateUtils';
 import { FormulaModal } from '@/sales/modals/FormulaModal';
 import { InvoiceViewerModal } from '@/sales/modals/InvoiceViewerModal';
 import { TableInvoiceDialog } from '@/sales/views/table/TableInvoiceDialog';
-import { evaluateSalesFormula } from '@/sales/lib/formulaEngine';
+import { DEFAULT_FORMULA, evaluateSalesFormula } from '@/sales/lib/formulaEngine';
 import { useFormulaSetting } from '@/sales/context/SettingsContext';
 import { useAuth } from '@/sales/context/AuthContext';
 import { uploadInvoiceFile } from '@/sales/services/salesService';
@@ -210,12 +210,15 @@ const SaleModalContent: FC<Omit<SaleModalProps, 'isOpen'>> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeOptionPicker, isDatePickerOpen, isLocationPickerOpen, isFormulaModalOpen, isInvoiceDialogOpen, isInvoiceViewerOpen, onClose]);
 
-  const calculatedSales = useMemo(() => {
-    return evaluateSalesFormula(
-      customFormula,
-      toSaleItem(formData, 0, initialData?.id || 'temp')
-    );
-  }, [customFormula, formData, initialData?.id]);
+  const formulaInput = useMemo(() => {
+    const row = toSaleItem(formData, 0, initialData?.id || 'temp');
+    row.sales = evaluateSalesFormula(DEFAULT_FORMULA, row);
+    return row;
+  }, [formData, initialData?.id]);
+  const calculatedSales = useMemo(
+    () => evaluateSalesFormula(customFormula, formulaInput),
+    [customFormula, formulaInput]
+  );
 
   const handleFileUpload = async (file: File) => {
 
@@ -832,7 +835,7 @@ const SaleModalContent: FC<Omit<SaleModalProps, 'isOpen'>> = ({
         <FormulaModal
           isOpen={isFormulaModalOpen}
           onClose={() => setIsFormulaModalOpen(false)}
-          sales={[toSaleItem(formData, calculatedSales, initialData?.id || 'current_item')]}
+          sales={[formulaInput]}
           currentFormula={customFormula}
           onSaveFormula={(newFormula) => {
             setCustomFormula(newFormula);

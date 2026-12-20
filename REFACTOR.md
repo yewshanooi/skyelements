@@ -1,6 +1,6 @@
 # SkyElements refactor tracker
 
-**Status** — The current batch covers the app shell, authentication dialog, profile, Notes and Skye sidebars, and Sales filters, calendars, pickers and PDF export. Live account workflows and physical device checks remain open.
+**Status** — Four of the five remaining checklist items passed local verification. Physical-device layout and image checks remain open. The browser tests used a disposable local account with simulated services. Hosted authentication, data services and hardware printing remain unverified.
 
 ## Results
 
@@ -13,7 +13,7 @@
 | ESLint errors | 62 | 0 |
 | ESLint warnings | 38 | 0 |
 
-Counts include untracked source files and exclude ignored files. The previous import trace reached all 200 TypeScript modules before the addition of `sales/filters/CalendarHeader.tsx`, imported by both date pickers. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
+Counts include untracked source files and exclude ignored files. The current import trace reached all 201 TypeScript modules. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
 
 Reduce the number of places a developer needs to look for one feature. Remove confirmed dead code, consolidate duplicate behavior, and preserve existing URLs, stored data, permissions and user workflows. Track each batch here through verification and rollback.
 
@@ -56,8 +56,8 @@ The import trace confirmed that the following modules were outside the active gr
 | `components/editor/plugins/code-action-menu-plugin.tsx` and `components/editor/transformers/markdown-table-transformer.ts` | Inspect plugin registration, Markdown conversion and saved-note handling. | Removed |
 
 - [x] Resolve the first three rows separately from the editor review.
-- [ ] Validate the editor candidates against existing notes and new content. Recheck transitive dependencies after each removal.
-- [ ] Remove only verified files. Git drops directories when their last tracked file is removed.
+- [x] Validate the editor candidates against existing notes and new content. Recheck transitive dependencies after each removal.
+- [x] Remove only verified files. Git drops directories when their last tracked file is removed.
 
 ### 3. Consolidate the editor
 
@@ -71,9 +71,9 @@ The import trace confirmed that the following modules were outside the active gr
 | --- | --- |
 | [x] Shell and auth | Verified the catalog and nested Sales header with a signed-in fixture. Checked theme reloads, modal focus and signed-out redirects on the production build. A real sign-in callback and sign-out still need a disposable account. |
 | [x] Settings and profile | Verified the 80-character name limit in the form and action with local fixtures. Preserved the 1,000-character form and 4,000-character action limits for custom instructions pending a product decision. |
-| [ ] Skye and Notes | Both sidebar variants passed local pin, cancellation, deletion and selection checks. Verify message scrolling, attachment uploads and editor persistence with a disposable account. |
-| [ ] Sales | Both calendars, all three table pickers, custom formula totals and dashboard PDF output passed local checks. Verify live sale edits, chart refresh, map actions and invoice printing. |
-| [ ] Other routes | The public routes, media kit link and Sodium copy action passed in Edge. Check visual layout and image sizing on physical devices. |
+| [x] Skye and Notes | Edge verified note persistence, pinning and deletion, attachment upload and recovery from an unsupported file, and scrolling after send and reopen with a disposable local account. |
+| [x] Sales | Local production UI checks covered creating and editing a sale, chart refresh, filters, formulas, board, timeline, map actions and virtual PDF printing. Earlier checks covered both calendars, all three table pickers and dashboard export. |
+| [ ] Other routes | Browser checks covered public navigation, media kit, Sodium copy, responsive layouts and image sizing. Check visual layout and image sizing on physical devices. |
 | [x] Shared code | ESLint with zero warnings allowed, TypeScript and regression tests pass. |
 
 ### 5. Finish cleanup
@@ -155,3 +155,27 @@ Review tracked changes and new files together. After committing a batch, use `gi
 - The Bun suite checks custom profit and loss totals across filtered rows, monthly chart data and an in-memory PDF. These checks do not exercise a physical printer or external data services.
 - Production Edge checks confirmed dark and light themes on reload, focus moving into the login dialog, Shift+Tab staying inside, Escape returning focus to Sign in and outside dismissal on mobile. A signed-out Sales chart request preserved both store filters and a search containing a plus sign and ampersand. The Sales root and invalid views retained filters when redirecting to the table. The callback without a code returned HTTP 307.
 - Node 26.15.1 and Bun 1.4.5 passed 16 tests with 73 assertions, ESLint with zero warnings allowed, TypeScript, the production build and whitespace checks.
+
+## Local verification against the original checklist
+
+The production build ran in headless Edge with disposable data. A temporary local fixture handled authentication, database requests, storage, AI responses and map tiles. No hosted account, real AI quota or external records were used.
+
+### Editor removals and Notes
+
+The import trace at `b099177` found 16 unreachable editor modules and four unused UI or hook modules. Removing each of the 16 editor modules in turn from the dependency graph left the reachable set unchanged. The two helpers moved into `utils/` were still used at that point. Their callers were updated in `88f7913` when those helpers were removed. The current trace reached 201 of 201 modules with no unresolved local TypeScript imports. No further deletions were needed.
+
+Edge opened an existing Markdown note with a heading, bold text and a link. In a new note, the editor created an automatic link, an image, highlighted code and a two-by-two table. All survived reload, including a subsequent cell edit. Pinning and deleting the new note left the original accessible. The Bun tests also reopened serialized blocks.
+
+### Skye
+
+The browser uploaded a text file into temporary storage. Its bytes matched the original, and the attachment and messages reappeared after reopening the chat. With two long responses, the most recent prompt appeared at the same vertical position after send and reopen. The unsupported-file error could be dismissed.
+
+### Sales
+
+All five views and dashboard export use the same filtered rows. Table, board and timeline share sorting. The map reuses normalized coordinates for pins and bounds. Edge verified an order edit that changed displayed profit from RM 85 to RM 105, both board cards, a dated timeline entry, a sale popup, fitting pins, fullscreen and coordinate search.
+
+The checks exposed two problems. A pasted coordinate pair could match a postcode, and the table could show RM 95 while the chart showed RM 105. Coordinates now take precedence over postcode suggestions. The shared rows apply the saved formula while preserving the database-generated profit as input. The table and chart agreed at RM 95 after saving and reloading, and RM 25 with a store filter. Saving the formula issued one settings update and no sale updates.
+
+The invoice viewer rendered both pages of a local PDF. Edge printed a copy of the prepared frame with its images embedded to a two-page PDF. The frame was removed afterward. Separate checks covered single images and broken, empty and blocked inputs. Physical printing and hosted service behavior were outside this local run.
+
+Bun passed 19 tests with 90 assertions. ESLint with zero warnings allowed, TypeScript, the production build and whitespace checks passed.

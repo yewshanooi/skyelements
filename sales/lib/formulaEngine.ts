@@ -776,3 +776,12 @@ export function evaluateSalesFormula(
   const cost = Number(item?.cost ?? 0);
   return Number((subtotal - cost).toFixed(2));
 }
+
+/** Keep the generated subtotal-minus-cost column as the input to # Sales. */
+export function applySalesFormula(rows: SaleItem[], formula: string): SaleItem[] {
+  if (isDefaultFormula(formula)) return rows;
+  return rows.map(row => {
+    const sales = evaluateSalesFormula(formula, row);
+    return sales === row.sales ? row : { ...row, sales };
+  });
+}

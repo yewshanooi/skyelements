@@ -10,13 +10,13 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url
 ).toString();
 
-const canvasToObjectUrl = (canvas: HTMLCanvasElement) => new Promise<string>((resolve, reject) => {
+const canvasToBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => {
   canvas.toBlob((blob) => {
     if (!blob) {
       reject(new Error('Could not prepare a PDF page for printing.'));
       return;
     }
-    resolve(URL.createObjectURL(blob));
+    resolve(blob);
   }, 'image/png');
 });
 
@@ -158,14 +158,15 @@ export function PdfPreview({ url, printTitle, onLoadingChange, onPrintReady }: P
         if (!cancelled) {
           const renderedCanvases = [...pageCanvasesRef.current];
           onPrintReadyRef.current?.(async () => {
-            const pageImages = await Promise.all(renderedCanvases.map(canvasToObjectUrl));
-            let released = false;
-            const releasePageImages = () => {
-              if (released) return;
-              released = true;
-              pageImages.forEach((imageUrl) => URL.revokeObjectURL(imageUrl));
-            };
-            printImageUrls(pageImages, printTitleRef.current, releasePageImages);
+            const pages = await Promise.all(renderedCanvases.map(canvasToBlob));
+            if (cancelled) return;
+            const urls: string[] = [];
+            try {
+              for (const page of pages) urls.push(URL.createObjectURL(page));
+              await printImageUrls(urls, printTitleRef.current);
+            } finally {
+              urls.forEach(url => URL.revokeObjectURL(url));
+            }
           });
         }
 

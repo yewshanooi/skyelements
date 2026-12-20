@@ -345,4 +345,22 @@ export function hasActiveFilters(filters?: FilterState | null): boolean {
   );
 }
 
+export function sortSales(
+  rows: SaleItem[],
+  field: SortField,
+  order: SortOrder,
+): SaleItem[] {
+  if (rows.length < 2) return rows;
 
+  // Compute sort keys once, without reordering the shared rows.
+  const keyed = rows.map(sale => {
+    let key = sale[field] ?? '';
+    if (field === 'date') key = Date.parse(sale.date) || 0;
+    else if (typeof key === 'string') key = key.toLowerCase();
+    return { sale, key };
+  });
+
+  const direction = order === 'asc' ? 1 : -1;
+  keyed.sort((a, b) => a.key < b.key ? -direction : a.key > b.key ? direction : 0);
+  return keyed.map(entry => entry.sale);
+}

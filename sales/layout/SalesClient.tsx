@@ -21,7 +21,7 @@ import {
   batchDeleteSalesAction,
 } from '@/sales/services/salesActions';
 import { normalizeCoordinates } from '@/sales/lib/locationParser';
-import { evaluateSalesFormula } from '@/sales/lib/formulaEngine';
+import { applySalesFormula, DEFAULT_FORMULA, evaluateSalesFormula } from '@/sales/lib/formulaEngine';
 import {
   filterSales,
   parseFiltersFromSearchParams,
@@ -349,10 +349,10 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
     syncFiltersToUrl(filters, { view: 'map' });
   }, [filters, syncFiltersToUrl, setSelectedMapSale, setSelectedIds]);
 
-  // Filter sales based on active URL filters (uses optimized Set & fast-path engine)
-  const filteredSales = useMemo(() => {
-    return filterSales(sales, filters);
-  }, [sales, filters]);
+  const filteredSales = useMemo(
+    () => applySalesFormula(filterSales(sales, filters), customFormula),
+    [sales, filters, customFormula]
+  );
 
   // Export Sales Dashboard as high-resolution PDF (Section 1: Line Items, Section 2: Analytics)
   const handleExportPdf = useCallback(async () => {
@@ -386,10 +386,8 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
       if (!existing) return;
       const updatedItem: SaleItem = { ...existing, ...updates };
 
-      if ('subtotal' in updates || 'cost' in updates || 'quantity' in updates) {
-        if (!('sales' in updates)) {
-          updatedItem.sales = evaluateSalesFormula(customFormula, updatedItem);
-        }
+      if ('subtotal' in updates || 'cost' in updates) {
+        updatedItem.sales = evaluateSalesFormula(DEFAULT_FORMULA, updatedItem);
       }
 
       // Optimistically update React state immediately so UI responds without waiting for network
@@ -399,7 +397,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
     } catch (err) {
       console.error('Failed to update sale inline:', err);
     }
-  }, [sales, handleSaveSale, customFormula]);
+  }, [sales, handleSaveSale]);
 
   // When an option is renamed, the database updates every matching sale row.
   // Mirror that in memory (sales + active filters) so the UI stays consistent.
@@ -457,6 +455,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
               {currentView === 'table' && (
                 <TableView
                   sales={sales}
+                  filteredSales={filteredSales}
                   filters={filters}
                   onFiltersChange={handleFiltersChange}
                   sortField={sortField}
@@ -475,7 +474,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
 
               {currentView === 'chart' && (
                 <ChartView
-                  sales={sales}
+                  filteredSales={filteredSales}
                   userId={user?.id}
                   filters={filters}
                   initialSalesInsight={initialSalesInsight}
@@ -488,7 +487,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
 
               {currentView === 'timeline' && (
                 <TimelineView
-                  sales={sales}
+                  filteredSales={filteredSales}
                   filters={filters}
                   onFiltersChange={handleFiltersChange}
                   currentYear={timelineYear}
@@ -500,7 +499,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
 
               {currentView === 'map' && (
                 <MapView
-                  sales={sales}
+                  filteredSales={filteredSales}
                   filters={filters}
                   onFiltersChange={handleFiltersChange}
                   onSelectSale={handleOpenEdit}
@@ -511,7 +510,7 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
 
               {currentView === 'board' && (
                 <KanbanBoardView
-                  sales={sales}
+                  filteredSales={filteredSales}
                   filters={filters}
                   onFiltersChange={handleFiltersChange}
                   sortField={sortField}

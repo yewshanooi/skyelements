@@ -1,3 +1,21 @@
+import type { SaleItem } from '@/sales/types';
+
+export function groupMapSales(rows: SaleItem[]) {
+  const locatedSales: { sale: SaleItem; lat: number; lng: number }[] = [];
+  const unlocatedSales: SaleItem[] = [];
+  const geocodableUnlocatedSales: SaleItem[] = [];
+  for (const sale of rows) {
+    const coords = normalizeCoordinates(sale.latitude, sale.longitude);
+    if (coords) {
+      locatedSales.push({ sale, ...coords });
+    } else {
+      unlocatedSales.push(sale);
+      if (sale.location?.trim()) geocodableUnlocatedSales.push(sale);
+    }
+  }
+  return { locatedSales, unlocatedSales, geocodableUnlocatedSales };
+}
+
 /**
  * Normalizes and validates latitude and longitude coordinates.
  * Handles swapped lat/lng pairs automatically (e.g. [101.68, 3.14] -> [3.14, 101.68]).

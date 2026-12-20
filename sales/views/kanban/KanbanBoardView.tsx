@@ -6,14 +6,14 @@ import { User, ShoppingBag, Calendar } from 'lucide-react';
 import type { SaleItem, SortField, SortOrder } from '@/sales/types';
 import { TagPill } from '@/sales/views/table/TagPill';
 import { NotionFilterBar } from '@/sales/filters/NotionFilterBar';
-import { filterSales, hasActiveFilters, type FilterState } from '@/sales/lib/filterUtils';
+import { sortSales, hasActiveFilters, type FilterState } from '@/sales/lib/filterUtils';
 import { formatDayMonth } from '@/sales/lib/dateUtils';
 import { useOptionsStore } from '@/sales/context/OptionsContext';
 import { getTagColorHex } from '@/sales/lib/optionTypes';
 import { useDragAutoScroll } from '@/sales/hooks/useDragAutoScroll';
 
 interface KanbanBoardViewProps {
-  sales: SaleItem[];
+  filteredSales: SaleItem[];
   filters: FilterState;
   onFiltersChange: (filters: FilterState) => void;
   sortField?: SortField;
@@ -37,7 +37,7 @@ const UNASSIGNED_KEY = '__unassigned__';
 const UNASSIGNED_HEX = '#9b9a97';
 
 export const KanbanBoardView: FC<KanbanBoardViewProps> = ({
-  sales,
+  filteredSales,
   filters,
   onFiltersChange,
   sortField = 'sales',
@@ -54,32 +54,10 @@ export const KanbanBoardView: FC<KanbanBoardViewProps> = ({
   // Auto-scroll while dragging so cards can be dropped into columns on rows that are out of view.
   useDragAutoScroll(draggedId !== null, gridRef);
 
-  // High-performance Schwartzian transform sorting (precomputes sort keys once in O(N))
-  const filteredAndSortedSales = useMemo(() => {
-    const matched = filterSales(sales, filters);
-    if (matched.length <= 1) return matched;
-
-    const mapped = matched.map((sale) => {
-      let val: string | number = (sale[sortField] as string | number) ?? '';
-
-      if (sortField === 'date') {
-        val = sale.date ? new Date(sale.date).getTime() : 0;
-        if (isNaN(val)) val = 0;
-      } else if (typeof val === 'string') {
-        val = val.toLowerCase();
-      }
-
-      return { sale, val };
-    });
-
-    mapped.sort((a, b) => {
-      if (a.val < b.val) return sortOrder === 'asc' ? -1 : 1;
-      if (a.val > b.val) return sortOrder === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-    return mapped.map((m) => m.sale);
-  }, [sales, sortField, sortOrder, filters]);
+  const filteredAndSortedSales = useMemo(
+    () => sortSales(filteredSales, sortField, sortOrder),
+    [filteredSales, sortField, sortOrder]
+  );
 
   const storeNames = getOptionNames('marketplace');
 
@@ -144,7 +122,7 @@ export const KanbanBoardView: FC<KanbanBoardViewProps> = ({
     setDragOverCol(null);
     const saleId = e.dataTransfer.getData('text/plain') || draggedId;
     if (saleId && onUpdateStore) {
-      const targetSale = sales.find((s) => s.id === saleId);
+      const targetSale = filteredSales.find((s) => s.id === saleId);
       if (targetSale && (targetSale.marketplace || '') !== col.value) {
         await onUpdateStore(saleId, col.value);
       }
