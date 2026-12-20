@@ -1,6 +1,6 @@
 # SkyElements refactor tracker
 
-**Status** — Four of the five remaining checklist items passed local verification. Physical-device layout and image checks remain open. The browser tests used a disposable local account with simulated services. Hosted authentication, data services and hardware printing remain unverified.
+**Status** — Public layout and image checks passed on a Surface Laptop 4. The only remaining checklist step is a visual check on a physical phone or tablet. Signed-in browser tests used a disposable local account with simulated services. Hosted authentication, data services and hardware printing remain unverified.
 
 ## Results
 
@@ -73,7 +73,8 @@ The import trace confirmed that the following modules were outside the active gr
 | [x] Settings and profile | Verified the 80-character name limit in the form and action with local fixtures. Preserved the 1,000-character form and 4,000-character action limits for custom instructions pending a product decision. |
 | [x] Skye and Notes | Edge verified note persistence, pinning and deletion, attachment upload and recovery from an unsupported file, and scrolling after send and reopen with a disposable local account. |
 | [x] Sales | Local production UI checks covered creating and editing a sale, chart refresh, filters, formulas, board, timeline, map actions and virtual PDF printing. Earlier checks covered both calendars, all three table pickers and dashboard export. |
-| [ ] Other routes | Browser checks covered public navigation, media kit, Sodium copy, responsive layouts and image sizing. Check visual layout and image sizing on physical devices. |
+| [x] Other routes on desktop | Checked public navigation, media kit, Sodium copy, responsive layouts and image sizing. Verified the public pages in native Edge on a Surface Laptop 4. |
+| [ ] Other routes on mobile hardware | On a phone or tablet, check public navigation and card layouts, Branding previews and Sodium screenshots in portrait and landscape. |
 | [x] Shared code | ESLint with zero warnings allowed, TypeScript and regression tests pass. |
 
 ### 5. Finish cleanup
@@ -179,3 +180,19 @@ The checks exposed two problems. A pasted coordinate pair could match a postcode
 The invoice viewer rendered both pages of a local PDF. Edge printed a copy of the prepared frame with its images embedded to a two-page PDF. The frame was removed afterward. Separate checks covered single images and broken, empty and blocked inputs. Physical printing and hosted service behavior were outside this local run.
 
 Bun passed 19 tests with 90 assertions. ESLint with zero warnings allowed, TypeScript, the production build and whitespace checks passed.
+
+## Public routes after `b8c9b57`
+
+- [x] Consolidated four Branding icon cards. Fixed the wordmark stretching at a 320-pixel viewport. It now scales proportionally to 192 pixels there and retains its 209-pixel width on larger screens.
+- [x] Consolidated five Sodium example cards and calculated their display dimensions from the PNG sizes at the existing 45% scale.
+- [x] Removed the two-line limit from the clone command. Display and copy use the same string. Repeated clicks restart the confirmation timer.
+
+Headless Edge checked the production pages at 320, 375, 640, 768 and 1,280 pixels. All 17 images decoded, retained their proportions and fit their cards. Neither page overflowed horizontally. The media kit returned 24,385 bytes. A simulated clipboard received the visible command and the confirmation reset after repeated clicks.
+
+All 19 Bun tests passed with 90 assertions. ESLint with zero warnings allowed, TypeScript, the production build and whitespace checks passed.
+
+## Surface Laptop 4 verification
+
+Reviewed dark-mode screenshots from the production build in native Edge at 175% display scaling. The home page, Branding, Commands, Credits, Policies and Sodium fit both the maximized 1,419 × 819 viewport and a resized 493 × 790 window. Visible images decoded and retained their proportions. No page overflowed horizontally. Signed-out access to `/apps` returned to the home page as expected.
+
+Both black monochrome icons were hard to see on the dark Branding cards. Added white backings in dark mode and verified the previews at both widths. The downloadable assets are unchanged. All 19 tests, lint, TypeScript, production build and whitespace checks passed. No physical mobile device was available.

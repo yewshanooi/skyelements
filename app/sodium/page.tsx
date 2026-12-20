@@ -17,6 +17,56 @@ export const metadata: Metadata = {
   description: "Multipurpose discord bot with application commands and a user-friendly interface",
 };
 
+const screenshotScale = 0.45;
+const examples = [
+  {
+    title: "Useful and detailed embeds",
+    description:
+      "Sodium replies to command requests with a meaningful message embed. Content is displayed in an organised manner with various text formatting. This will greatly enhance user's experience when viewing commands.",
+    src: "/sodium/sodium-weather.png",
+    alt: "Sodium - Weather Embed",
+    width: 348,
+    height: 528,
+  },
+  {
+    title: "Visit external links with ease",
+    description:
+      "Sodium uses buttons for commands that require users to view an external website. Additionally, links will be checked by Discord's built-in trust protection system to further protect users from malicious websites.",
+    src: "/sodium/sodium-button.png",
+    alt: "Sodium - Command Button",
+    width: 581,
+    height: 70,
+  },
+  {
+    title: "Seamless integration within channels",
+    description:
+      "Sodium commands are integrated within Discord channels. Commands can be requested using the slash ( / ) symbol in text channels. Furthermore, users can easily enter optional or required parameters in a text box.",
+    src: "/sodium/sodium-menu.png",
+    alt: "Sodium - Command Menu",
+    width: 712,
+    height: 169,
+  },
+  {
+    title: "AI-powered conversations",
+    description:
+      "Sodium uses Gemini models to provide an AI chatbot experience within Discord channels. Users may run the command in direct messages for additional privacy.",
+    note: "*Gemini is AI and can make mistakes.",
+    src: "/sodium/sodium-gemini.png",
+    alt: "Sodium - Gemini Embed",
+    width: 922,
+    height: 915,
+  },
+  {
+    title: "Built-in text summarization",
+    description:
+      "Sodium uses facebook/bart-large-cnn, a large model trained and fine-tuned on the CNN/Daily Mail dataset. User input data will be processed on-device rather than sent to a server, ensuring total confidentiality.",
+    src: "/sodium/sodium-summarize.png",
+    alt: "Sodium - Summarize Embed",
+    width: 929,
+    height: 353,
+  },
+];
+
 export default function SodiumPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-start p-8 pt-16 lg:pt-24">
@@ -166,136 +216,30 @@ export default function SodiumPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 mt-24 w-full max-w-3xl">
-        <Card className="w-full px-2 py-8">
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-xl font-semibold text-primary mb-2">Useful and detailed embeds</h2>
-            </CardTitle>
-            <CardDescription>
-              <p className="text-base mb-4">
-                Sodium replies to command requests with a meaningful message embed. Content is displayed in an organised manner with various text formatting. This will greatly enhance user&apos;s experience when viewing commands.
-              </p>
-              <div className="text-muted-foreground text-xs">
-                <p>*Image simulated for illustrative purposes. Actual UI may be different.</p>
-              </div>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-center">
+        {examples.map(({ title, description, note, src, alt, width, height }) => (
+          <Card key={src} className="w-full px-2 py-8">
+            <CardHeader>
+              <CardTitle>
+                <h2 className="text-xl font-semibold text-primary mb-2">{title}</h2>
+              </CardTitle>
+              <CardDescription>
+                <p className="text-base mb-4">{description}</p>
+                <p className="text-xs">
+                  {note ?? "*Image simulated for illustrative purposes. Actual UI may be different."}
+                </p>
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex justify-center">
               <Image
-                src="/sodium/sodium-weather.png"
-                alt="Sodium - Weather Embed"
-                // 45% of original image size
-                width={156.6}
-                height={237.6}
+                src={src}
+                alt={alt}
+                width={Math.round(width * screenshotScale)}
+                height={Math.round(height * screenshotScale)}
+                className="h-auto max-w-full"
               />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="w-full px-2 py-8">
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-xl font-semibold text-primary mb-2">Visit external links with ease</h2>
-            </CardTitle>
-            <CardDescription>
-              <p className="text-base mb-4">
-                Sodium uses buttons for commands that require users to view an external website. Additionally, links will be checked by Discord&apos;s built-in trust protection system to further protect users from malicious websites.
-              </p>
-              <div className="text-muted-foreground text-xs">
-                <p>*Image simulated for illustrative purposes. Actual UI may be different.</p>
-              </div>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-center">
-              <Image
-                src="/sodium/sodium-button.png"
-                alt="Sodium - Command Button"
-                // 45% of original image size
-                width={261.45}
-                height={31.5}
-              />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="w-full px-2 py-8">
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-xl font-semibold text-primary mb-2">Seamless integration within channels</h2>
-            </CardTitle>
-            <CardDescription>
-              <p className="text-base mb-4">
-                Sodium commands are integrated within Discord channels. Commands can be requested using the slash ( / ) symbol in text channels. Furthermore, users can easily enter optional or required parameters in a text box.
-              </p>
-              <div className="text-muted-foreground text-xs">
-                <p>*Image simulated for illustrative purposes. Actual UI may be different.</p>
-              </div>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-center">
-              <Image
-                src="/sodium/sodium-menu.png"
-                alt="Sodium - Command Menu"
-                // 45% of original image size
-                width={320.4}
-                height={76.05}
-              />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="w-full px-2 py-8">
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-xl font-semibold text-primary mb-2">AI-powered conversations</h2>
-            </CardTitle>
-            <CardDescription>
-              <p className="text-base mb-4">
-                Sodium uses Gemini models to provide an AI chatbot experience within Discord channels. Users may run the command in direct messages for additional privacy.
-              </p>
-              <div className="text-muted-foreground text-xs">
-                <p>*Gemini is AI and can make mistakes.</p>
-              </div>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-center">
-              <Image
-                src="/sodium/sodium-gemini.png"
-                alt="Sodium - Gemini Embed"
-                // 45% of original image size
-                width={414.9}
-                height={411.75}
-              />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="w-full px-2 py-8">
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-xl font-semibold text-primary mb-2">Built-in text summarization</h2>
-            </CardTitle>
-            <CardDescription>
-              <p className="text-base mb-4">
-                Sodium uses facebook/bart-large-cnn, a large model trained and fine-tuned on the CNN/Daily Mail dataset. User input data will be processed on-device rather than sent to a server, ensuring total confidentiality.
-              </p>
-              <div className="text-muted-foreground text-xs">
-                <p>*Image simulated for illustrative purposes. Actual UI may be different.</p>
-              </div>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-center">
-              <Image
-                src="/sodium/sodium-summarize.png"
-                alt="Sodium - Summarize Embed"
-                // 45% of original image size
-                width={418.05}
-                height={158.85}
-              />
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       <h2 className="mt-24 text-xl font-semibold text-center text-primary">

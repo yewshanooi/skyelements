@@ -15,6 +15,13 @@ export const metadata: Metadata = {
   description: "Our icons, logo, and media kit",
 };
 
+const icons = [
+  { label: "Green 1", src: "/logo/skyelements-green-1.png" },
+  { label: "Green 2", src: "/logo/skyelements-green-2.png" },
+  { label: "Monochrome 1", src: "/logo/skyelements-mono-1.png", monochrome: true },
+  { label: "Monochrome 2", src: "/logo/skyelements-mono-2.png", monochrome: true },
+];
+
 export default function BrandingPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-start p-8 pt-16 lg:pt-24">
@@ -32,71 +39,25 @@ export default function BrandingPage() {
         Icons
       </h2>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4 mt-6 w-full max-w-3xl">
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle className="text-center">Green 1</CardTitle>
-            <CardContent>
-              <div className="flex justify-center items-center py-4">
-                <Image
-                  src="/logo/skyelements-green-1.png"
-                  alt="SkyElements Green 1 Logo"
-                  width={100}
-                  height={100}
-                  className="h-14 w-auto"
-                />
-              </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-6 w-full max-w-3xl">
+        {icons.map(({ label, src, monochrome }) => (
+          <Card key={src} className="gap-1">
+            <CardHeader>
+              <CardTitle className="text-center">{label}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex justify-center py-4">
+              <Image
+                src={src}
+                alt={`SkyElements ${label} Logo`}
+                width={100}
+                height={100}
+                className={monochrome
+                  ? "h-auto w-14 rounded-sm dark:bg-white dark:ring-8 dark:ring-white"
+                  : "h-auto w-14"}
+              />
             </CardContent>
-          </CardHeader>
-        </Card>
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle className="text-center">Green 2</CardTitle>
-            <CardContent>
-              <div className="flex justify-center items-center py-4">
-                <Image
-                  src="/logo/skyelements-green-2.png"
-                  alt="SkyElements Green 2 Logo"
-                  width={100}
-                  height={100}
-                  className="h-14 w-auto"
-                />
-              </div>
-            </CardContent>
-          </CardHeader>
-        </Card>
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle className="text-center">Monochrome 1</CardTitle>
-            <CardContent>
-              <div className="flex justify-center items-center py-4">
-                <Image
-                  src="/logo/skyelements-mono-1.png"
-                  alt="SkyElements Monochrome 1 Logo"
-                  width={100}
-                  height={100}
-                  className="h-14 w-auto"
-                />
-              </div>
-            </CardContent>
-          </CardHeader>
-        </Card>
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle className="text-center">Monochrome 2</CardTitle>
-            <CardContent>
-              <div className="flex justify-center items-center py-4">
-                <Image
-                  src="/logo/skyelements-mono-2.png"
-                  alt="SkyElements Monochrome 2 Logo"
-                  width={100}
-                  height={100}
-                  className="h-14 w-auto"
-                />
-              </div>
-            </CardContent>
-          </CardHeader>
-        </Card>
+          </Card>
+        ))}
       </div>
 
       <div className="flex flex-col md:flex-row justify-center gap-4 mt-16 w-full max-w-3xl">
@@ -113,8 +74,7 @@ export default function BrandingPage() {
                     alt="SkyElements Logo"
                     width={239}
                     height={55}
-                    className="h-12 w-auto"
-                    // priority
+                    className="h-auto w-full max-w-[209px]"
                   />
                 </div>
               </CardContent>
