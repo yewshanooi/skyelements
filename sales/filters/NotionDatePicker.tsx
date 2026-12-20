@@ -1,22 +1,19 @@
 "use client";
 
+import { CalendarHeader } from '@/sales/filters/CalendarHeader';
 import { useCalendar } from '@/sales/hooks/useCalendar';
 import { useState, useRef } from 'react';
 import type { FC, ChangeEvent, KeyboardEvent, MouseEvent } from 'react';
 import type { DateFilterConfig } from '@/sales/types/filter';
 import {
-  ChevronLeft,
-  ChevronRight,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   parseDateString,
   formatDateDisplay,
-  formatDateInput,
+  readDateInput,
   skipDateSeparatorOnDelete,
-  MONTH_NAMES_SHORT as MONTH_NAMES,
-  DAYS_OF_WEEK,
 } from '@/sales/lib/dateUtils';
 
 export type { DateFilterConfig } from '@/sales/types/filter';
@@ -64,10 +61,8 @@ export const NotionDatePicker: FC<NotionDatePickerProps> = ({
   }
 
   // Month and Year navigation state
-  const {
-    navYear, navMonth, gridCells, navigateToDate,
-    handlePrevMonth, handleNextMonth, handleJumpToday
-  } = useCalendar(startDate);
+  const calendar = useCalendar(startDate);
+  const { gridCells, navigateToDate } = calendar;
 
   // Handle clicking a date cell in calendar
   const handleSelectDate = (dateStr: string) => {
@@ -143,17 +138,8 @@ export const NotionDatePicker: FC<NotionDatePickerProps> = ({
   };
 
   const handleStartChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.currentTarget.value;
-    const { value: text, cursorPosition } = formatDateInput(
-      raw,
-      e.currentTarget.selectionStart ?? raw.length
-    );
+    const text = readDateInput(e.currentTarget);
     setStartInputText(text);
-    if (text !== raw) {
-      requestAnimationFrame(() => {
-        startInputRef.current?.setSelectionRange(cursorPosition, cursorPosition);
-      });
-    }
 
     if (!text.trim()) {
       onChange({ startDate: undefined, endDate: endDate || undefined });
@@ -172,17 +158,8 @@ export const NotionDatePicker: FC<NotionDatePickerProps> = ({
   };
 
   const handleEndChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.currentTarget.value;
-    const { value: text, cursorPosition } = formatDateInput(
-      raw,
-      e.currentTarget.selectionStart ?? raw.length
-    );
+    const text = readDateInput(e.currentTarget);
     setEndInputText(text);
-    if (text !== raw) {
-      requestAnimationFrame(() => {
-        endInputRef.current?.setSelectionRange(cursorPosition, cursorPosition);
-      });
-    }
 
     if (!text.trim()) {
       onChange({ startDate: startDate || undefined, endDate: undefined });
@@ -357,52 +334,12 @@ export const NotionDatePicker: FC<NotionDatePickerProps> = ({
         </div>
       </div>
 
-      {/* Month & Year Navigation Header (e.g. "Aug 2026  Today < >") */}
-      <div className="flex items-center justify-between pt-0.5 px-1">
-        <span className="font-bold text-xs text-neutral-900 dark:text-neutral-100">
-          {MONTH_NAMES[navMonth]} {navYear}
-        </span>
-        <div className="flex items-center gap-1 text-neutral-500 dark:text-neutral-400">
-          <button
-            type="button"
-            onClick={handleJumpToday}
-            className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 px-1.5 py-0.5 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-            title="Go to current month"
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            onClick={handlePrevMonth}
-            className="p-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-            title="Previous month"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleNextMonth}
-            className="p-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-            title="Next month"
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
       {/* Calendar Grid */}
       <div
         className="space-y-1 pt-0.5"
         onMouseLeave={() => setHoverDate(null)}
       >
-        {/* Days of Week Header (Mo Tu We Th Fr Sa Su) */}
-        <div className="grid grid-cols-7 text-center text-[10px] font-medium text-neutral-400 dark:text-neutral-500">
-          {DAYS_OF_WEEK.map((day) => (
-            <span key={day} className="py-0.5">
-              {day}
-            </span>
-          ))}
-        </div>
+        <CalendarHeader {...calendar} />
 
         {/* 7-column Calendar Days Grid */}
         <div className="grid grid-cols-7 gap-y-1 text-center text-xs">

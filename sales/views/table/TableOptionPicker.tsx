@@ -42,7 +42,7 @@ export const TableOptionPicker: FC<TableOptionPickerProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const isRenamingRef = useRef(false);
 
-  const { anchorRef, popoverRef, position: coords } = useTablePopover('option', onClose);
+  const { anchorRef, popoverRef, style } = useTablePopover('option', onClose);
 
   const filteredOptions = options
     .map((o) => o.name)
@@ -111,19 +111,12 @@ export const TableOptionPicker: FC<TableOptionPickerProps> = ({
   return (
     <>
       <span ref={anchorRef} className="contents pointer-events-none" />
-      {coords &&
+      {style &&
         createPortal(
           <div
             ref={popoverRef}
             onClick={(e) => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              ...(coords.placement === 'top'
-                ? { bottom: `${coords.bottom}px` }
-                : { top: `${coords.top}px` }),
-              left: `${coords.left}px`,
-              zIndex: 99999,
-            }}
+            style={style}
             className="w-64 max-w-[calc(100vw-24px)] p-2.5 bg-white dark:bg-[#202020] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-2xl space-y-2.5 animate-in fade-in-50 zoom-in-95 duration-100 text-xs select-none"
           >
       {editingOption ? (
@@ -154,6 +147,7 @@ export const TableOptionPicker: FC<TableOptionPickerProps> = ({
                 handleSaveRename();
               }
               if (e.key === 'Escape') {
+                e.preventDefault();
                 setEditingOption(null);
               }
             }}

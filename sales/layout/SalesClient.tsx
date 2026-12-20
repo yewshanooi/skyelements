@@ -26,7 +26,6 @@ import {
   filterSales,
   parseFiltersFromSearchParams,
   buildSearchParamsFromFilters,
-  hasActiveFilters,
   type FilterState,
 } from '@/sales/lib/filterUtils';
 import type { SalesOption, OptionType } from '@/sales/lib/optionTypes';
@@ -34,7 +33,6 @@ import type { SalesSettings } from '@/sales/lib/salesSettings';
 import type { SalesInsightCache, SalesInsightCacheEntry } from '@/sales/types/ai';
 import { OptionsProvider, useOptionsStore } from '@/sales/context/OptionsContext';
 import { SettingsProvider, useFormulaSetting } from '@/sales/context/SettingsContext';
-import { generateSalesPdfReport } from '@/sales/services/exportPdfService';
 import { useSalesModals } from '@/sales/hooks/useSalesModals';
 import {
   AlertDialog,
@@ -363,15 +361,15 @@ function DashboardContent({ initialSales, initialSalesInsight, activeView }: Das
       return;
     }
 
-    const itemsToExport = filteredSales.length > 0 ? filteredSales : (hasActiveFilters(filters) ? [] : sales);
-    if (itemsToExport.length === 0) {
+    if (filteredSales.length === 0) {
       alert('No sales match the current active filters to export.');
       return;
     }
 
     setIsExportingPdf(true);
     try {
-      await generateSalesPdfReport(itemsToExport, filters, {
+      const { generateSalesPdfReport } = await import('@/sales/services/exportPdfService');
+      await generateSalesPdfReport(filteredSales, filters, {
         getOptionTagClass: (type, name) => getOptionColor(type, name),
       });
     } catch (err) {

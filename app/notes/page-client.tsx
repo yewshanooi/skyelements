@@ -1,6 +1,6 @@
 'use client';
 
-import { sortByPinned } from "@/lib/utils";
+import { setItemPinned, sortByPinned } from "@/lib/utils";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { NotebookPen } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -28,6 +28,8 @@ export function PageClient({ initialNotes, initialActiveNote }: PageClientProps)
   const [notes, setNotes] = useState<NoteSummary[]>(initialNotes ?? []);
   const [selectedId, setSelectedId] = useState<string | null>(initialNotes?.[0]?.id ?? null);
   const activeNote = notes.find(note => note.id === selectedId) ?? notes[0];
+  // Keep the fallback selected even if pinning later reorders the list.
+  if (activeNote && activeNote.id !== selectedId) setSelectedId(activeNote.id);
   const activeNoteId = activeNote?.id ?? null;
   const noteTitle = activeNote ? activeNote.title || "New note" : "Notes";
   const [isLoading, setIsLoading] = useState(initialNotes === undefined);
@@ -99,20 +101,20 @@ export function PageClient({ initialNotes, initialActiveNote }: PageClientProps)
   const handleTogglePinNote = useCallback(async (noteId: string, currentPinStatus: boolean) => {
     const newPinStatus = !currentPinStatus;
     // Optimistic update — flip pin state immediately without touching updated_at
-    setNotes(prev => sortByPinned(prev.map(n => n.id === noteId ? { ...n, is_pinned: newPinStatus } : n)));
+    setNotes(prev => setItemPinned(prev, noteId, newPinStatus));
     try {
       await togglePinNote(noteId, newPinStatus);
     } catch (error) {
       console.error('Failed to toggle pin on note:', error);
       // Roll back on failure
-      setNotes(prev => sortByPinned(prev.map(n => n.id === noteId ? { ...n, is_pinned: currentPinStatus } : n)));
+      setNotes(prev => setItemPinned(prev, noteId, currentPinStatus));
     }
   }, []);
 
   const handleDeleteNote = useCallback(async (noteId: string) => {
     try {
-      setInitialNote(null);
       await deleteNote(noteId);
+      setInitialNote(note => note?.id === noteId ? null : note);
       setNotes(previous => previous.filter(note => note.id !== noteId));
     } catch (error) {
       console.error('Failed to delete note:', error);

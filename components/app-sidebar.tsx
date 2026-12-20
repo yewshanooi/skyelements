@@ -61,6 +61,8 @@ export function AppSidebar({
   const { isMobile } = useSidebar();
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
+  const pendingDelete = items.find(item => item.id === pendingDeleteId);
+
   return (
     <>
       <Sidebar variant="sidebar">
@@ -98,7 +100,7 @@ export function AppSidebar({
                           ) : (
                             <MoreHorizontal />
                           )}
-                          <span className="sr-only">More</span>
+                          <span className="sr-only">More actions for {item.title || `New ${kind}`}</span>
                         </SidebarMenuAction>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
@@ -150,7 +152,7 @@ export function AppSidebar({
       </Sidebar>
 
       <AlertDialog
-        open={pendingDeleteId !== null}
+        open={!!pendingDelete}
         onOpenChange={(open) => {
           if (!open) setPendingDeleteId(null);
         }}
@@ -162,7 +164,7 @@ export function AppSidebar({
             </AlertDialogMedia>
             <AlertDialogTitle>Delete {kind}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Once you delete a {kind}, it&apos;s gone forever.
+              Deleting <strong className="break-all">{pendingDelete?.title || `New ${kind}`}</strong> is permanent.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -170,8 +172,8 @@ export function AppSidebar({
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
-                if (pendingDeleteId) {
-                  onDelete(pendingDeleteId);
+                if (pendingDelete) {
+                  onDelete(pendingDelete.id);
                   setPendingDeleteId(null);
                 }
               }}

@@ -16,7 +16,7 @@ import {
 import type { UserProfile } from "@/lib/profile";
 import { UserNav } from "@/components/user-nav";
 import { cn } from "@/lib/utils";
-import { MINI_APPS } from "@/components/mini-apps";
+import { findMiniApp, MINI_APPS } from "@/components/mini-apps";
 import { NavigationBar } from "@/components/navigation-bar";
 import { AuthModalProvider, useAuthModal } from "@/components/auth/AuthModalContext";
 
@@ -90,16 +90,12 @@ function MiniAppHeader({ user, activeApp, pathname }: {
                 <DropdownMenuItem key={app.id} asChild className="cursor-pointer">
                   <Link
                     href={app.href}
+                    aria-current={activeApp === app ? "location" : undefined}
                     className={`flex items-center gap-2.5 w-full ${
-                      activeApp?.id === app.id ? "font-semibold bg-accent text-accent-foreground" : ""
+                      activeApp === app ? "font-semibold bg-accent text-accent-foreground" : ""
                     }`}
                   >
-                    <span
-                      className={cn(
-                        "flex items-center justify-center w-4 h-4 shrink-0 text-sm select-none leading-none",
-                        app.id === "skye" && "text-purple-600 dark:text-purple-400"
-                      )}
-                    >
+                    <span className="flex items-center justify-center w-4 h-4 shrink-0 text-sm select-none leading-none">
                       {app.icon("w-3.5 h-3.5")}
                     </span>
                     <span className="flex-1">{app.name}</span>
@@ -130,15 +126,13 @@ function InnerAppLayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, isLoadingUser } = useAuthModal();
 
-  const activeApp = MINI_APPS.find(({ href }) =>
-    pathname === href || pathname.startsWith(href + "/")
-  );
+  const activeApp = findMiniApp(pathname);
 
-  // Keep public navigation visible during signed-out redirects.
+  // Protected routes redirect before a signed-out user needs a header.
   if ((!activeApp && pathname !== "/apps") || (!user && !isLoadingUser)) {
     return (
       <div className="min-h-screen flex flex-col">
-        <NavigationBar user={user} />
+        {!activeApp && <NavigationBar />}
         {children}
       </div>
     );

@@ -1,19 +1,19 @@
 # SkyElements refactor tracker
 
-**Status** — The initial cleanup and follow-up are committed at `7629aa5` and `88f7913`. The current batch restores missing regression tests and verifies editor compatibility. Live signed-in workflows still need verification.
+**Status** — The current batch covers the app shell, authentication dialog, profile, Notes and Skye sidebars, and Sales filters, calendars, pickers and PDF export. Live account workflows and physical device checks remain open.
 
 ## Results
 
 | Measure | Before | After |
 | --- | ---: | ---: |
-| Project files (after count includes tracker) | 282 | 264 |
-| TypeScript and TSX modules | 221 | 200 |
+| Project files (after count includes tracker) | 282 | 265 |
+| TypeScript and TSX modules | 221 | 201 |
 | Direct dependencies removed / added | — | 10 / 1 |
 | Directories retired | — | 9 |
 | ESLint errors | 62 | 0 |
 | ESLint warnings | 38 | 0 |
 
-Counts include untracked source files and exclude ignored files. The import trace reached all 200 TypeScript modules. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
+Counts include untracked source files and exclude ignored files. The previous import trace reached all 200 TypeScript modules before the addition of `sales/filters/CalendarHeader.tsx`, imported by both date pickers. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
 
 Reduce the number of places a developer needs to look for one feature. Remove confirmed dead code, consolidate duplicate behavior, and preserve existing URLs, stored data, permissions and user workflows. Track each batch here through verification and rollback.
 
@@ -67,12 +67,12 @@ The import trace confirmed that the following modules were outside the active gr
 
 ### 4. Feature verification
 
-| Batch | Remaining checks |
+| Batch | Verification and remaining checks |
 | --- | --- |
-| [ ] Shell and auth | Check the shared Apps catalog in the signed-in grid and header, nested Sales routes, theme hydration, modal focus and auth redirects. |
-| [ ] Settings and profile | Check the shared 80-character name limit in the form and server action. The existing custom instruction limits differ between the form (1,000) and action (4,000). Preserve those until product behavior is decided. |
-| [ ] Skye and Notes | Verify both sidebar variants, pin order, deletion confirmation, message scrolling, attachment uploads and saved editor content. |
-| [ ] Sales | Exercise the two calendars and all three table pickers. Check outside clicks, Escape, narrow viewports, chart refresh, map actions, formulas and PDF output. |
+| [x] Shell and auth | Verified the catalog and nested Sales header with a signed-in fixture. Checked theme reloads, modal focus and signed-out redirects on the production build. A real sign-in callback and sign-out still need a disposable account. |
+| [x] Settings and profile | Verified the 80-character name limit in the form and action with local fixtures. Preserved the 1,000-character form and 4,000-character action limits for custom instructions pending a product decision. |
+| [ ] Skye and Notes | Both sidebar variants passed local pin, cancellation, deletion and selection checks. Verify message scrolling, attachment uploads and editor persistence with a disposable account. |
+| [ ] Sales | Both calendars, all three table pickers, custom formula totals and dashboard PDF output passed local checks. Verify live sale edits, chart refresh, map actions and invoice printing. |
 | [ ] Other routes | The public routes, media kit link and Sodium copy action passed in Edge. Check visual layout and image sizing on physical devices. |
 | [x] Shared code | ESLint with zero warnings allowed, TypeScript and regression tests pass. |
 
@@ -96,7 +96,7 @@ git diff --check
 git status --short
 ```
 
-The Bun suite in `lib/regression.test.mjs` covers shared ordering, Pacific day boundaries, filter URLs, calendar dates and profit calculations. Run `bun run start` after a successful build. Use disposable test data for the affected checks in each batch and cover all rows before closing the refactor.
+The Bun suite in `lib/regression.test.mjs` covers shared ordering, Pacific day boundaries, filter URLs, calendar dates, profit calculations, profile metadata, route matching, picker placement and PDF output. Run `bun run start` after a successful build. Use disposable test data for the affected checks in each batch and cover all rows before closing the refactor.
 
 | Area | Expected result |
 | --- | --- |
@@ -138,3 +138,20 @@ Review tracked changes and new files together. After committing a batch, use `gi
 - Compared the moved node and plugin registries, custom nodes, theme files and `components.json` with `b099177`. They are unchanged. Confirmed the production CSS contains `.EditorTheme__code` and no source imports use the old setup path.
 - Node 24.24.0 passed ESLint with zero warnings allowed, TypeScript and the Turbopack production build with placeholder Supabase settings. The import trace reached all 200 TypeScript modules.
 - Live verification still needs a disposable account with existing notes and a new note edited and reloaded through the UI. No account data was used in these tests.
+
+## Settings verification after `810e8c3`
+
+- Consolidated Settings form initialization and reset logic. Profile validation and metadata conversion now live beside `getUserProfile`. The server action still authenticates before validation and preserves unrelated metadata.
+- Headless Edge at 390 and 1,280 pixels verified initial dialog focus, an 81-character insertion capped at 80, saving the name and the 1,000-character instruction field. The real action ran against an in-memory Supabase substitute. It rejected 81-character names and 4,001-character instructions without writing. Live account persistence remains unverified.
+- Bun 1.4.5 passed 10 tests with 30 assertions, including trimmed boundary values and custom avatar removal. Node 26.15.1 passed ESLint with zero warnings allowed, TypeScript and the production build.
+
+## Shell, sidebars and Sales after `810e8c3`
+
+- The shell owns route visibility. The grid and switcher share catalog entries, with the current app identified for assistive technology. The login dialog uses Radix for focus containment, scrolling and dismissal.
+- Notes and Skye share immutable pin updates. Confirmation names the selected item. Notes keeps its replacement selection after a deletion and reorder. Skye checks the current chat when a delayed deletion completes.
+- Both Sales calendars use the same month controls, weekday headings and input formatting. ISO dates can be pasted without rearranging the digits. Recognized invalid dates no longer roll forward through native parsing. All three table pickers share placement styles, scroll within the available height and respond to outside pointer presses.
+- Sales redirects preserve repeated filters. Dashboard export loads the PDF libraries on demand, uses the filtered rows and includes payment methods and custom dates. The header shows up to two lines of filters with an ellipsis for longer lists.
+- Temporary Edge fixtures at 1,280 × 850 and 390 × 360 used local data and simulated authentication. They checked the Apps grid and nested Sales switcher, both sidebar menus, pinning, unpinning, canceling and confirming deletion, and changing chats before deletion finished. Picker checks covered year boundaries, pasted leap day, panel bounds, inside and outside presses and Escape. A sample dashboard report contained three pages and four chart images at each size.
+- The Bun suite checks custom profit and loss totals across filtered rows, monthly chart data and an in-memory PDF. These checks do not exercise a physical printer or external data services.
+- Production Edge checks confirmed dark and light themes on reload, focus moving into the login dialog, Shift+Tab staying inside, Escape returning focus to Sign in and outside dismissal on mobile. A signed-out Sales chart request preserved both store filters and a search containing a plus sign and ampersand. The Sales root and invalid views retained filters when redirecting to the table. The callback without a code returned HTTP 307.
+- Node 26.15.1 and Bun 1.4.5 passed 16 tests with 73 assertions, ESLint with zero warnings allowed, TypeScript, the production build and whitespace checks.

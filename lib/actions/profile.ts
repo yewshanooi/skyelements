@@ -2,9 +2,8 @@
 
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getUserProfile, CUSTOM_AVATAR_METADATA_KEY, MAX_DISPLAY_NAME_LENGTH, type UserProfile } from '@/lib/profile';
+import { getUserProfile, getProfileMetadata, type ProfileInput, type UserProfile } from '@/lib/profile';
 
-const MAX_SYSTEM_INSTRUCTION_LENGTH = 4000;
 const USER_STORAGE_BUCKETS = ['avatars', 'chat-uploads', 'chat-images', 'invoices'] as const;
 
 type StorageEntry = {
@@ -59,30 +58,12 @@ async function deleteUserStorage(
   }
 }
 
-export async function updateProfile(input: {
-  displayName: string;
-  avatarUrl?: string;
-  systemInstruction: string;
-}): Promise<UserProfile> {
+export async function updateProfile(input: ProfileInput): Promise<UserProfile> {
   const { supabase, user } = await getAuthenticatedClient();
-  const displayName = input.displayName.trim();
-  const systemInstruction = input.systemInstruction.trim();
-  const avatarUrl = input.avatarUrl?.trim() ?? '';
-
-  if (displayName.length > MAX_DISPLAY_NAME_LENGTH) {
-    throw new Error(`Name must be ${MAX_DISPLAY_NAME_LENGTH} characters or fewer.`);
-  }
-
-  if (systemInstruction.length > MAX_SYSTEM_INSTRUCTION_LENGTH) {
-    throw new Error(`Custom instructions must be ${MAX_SYSTEM_INSTRUCTION_LENGTH} characters or fewer.`);
-  }
-
   const { data, error } = await supabase.auth.updateUser({
     data: {
       ...user.user_metadata,
-      display_name: displayName,
-      [CUSTOM_AVATAR_METADATA_KEY]: avatarUrl,
-      system_instruction: systemInstruction,
+      ...getProfileMetadata(input),
     },
   });
 

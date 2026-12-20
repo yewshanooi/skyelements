@@ -51,3 +51,7 @@ export const MINI_APPS = [
     href: "/skye",
   },
 ];
+
+export function findMiniApp(pathname: string) {
+  return MINI_APPS.find(({ href }) => pathname === href || pathname.startsWith(href + "/"));
+}

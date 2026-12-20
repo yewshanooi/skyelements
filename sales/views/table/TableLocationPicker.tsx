@@ -56,7 +56,7 @@ export const TableLocationPicker: FC<TableLocationPickerProps> = ({
   const { suggestions, isLoading } = useLocationSearch(searchQuery, viewMode === 'search' && hasTyped);
   const highlighted = Math.min(activeIndex, suggestions.length - 1);
 
-  const { anchorRef, popoverRef: containerRef, position } = useTablePopover('location', onClose);
+  const { anchorRef, popoverRef, style } = useTablePopover('location', onClose);
   const miniMapRef = useRef<HTMLDivElement>(null);
   const hasTypedRef = useRef(false);
   const onSaveRef = useRef(onSaveLocation);
@@ -83,7 +83,7 @@ export const TableLocationPicker: FC<TableLocationPickerProps> = ({
   }, [sale.location, pinCoords]);
 
   // Mini map. maplibre-gl is loaded on demand so it is not part of the table / modal bundle.
-  const isPositioned = position !== null;
+  const isPositioned = style !== null;
   useEffect(() => {
     const container = miniMapRef.current;
     if (viewMode !== 'preview' || !isPositioned || !pinCoords || !container) return;
@@ -208,19 +208,12 @@ export const TableLocationPicker: FC<TableLocationPickerProps> = ({
   return (
     <>
       <span ref={anchorRef} className="contents pointer-events-none" />
-      {position &&
+      {style &&
         createPortal(
           <div
-            ref={containerRef}
+            ref={popoverRef}
             onClick={(e) => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              ...(position.placement === 'top'
-                ? { bottom: `${position.bottom}px` }
-                : { top: `${position.top}px` }),
-              left: `${position.left}px`,
-              zIndex: 99999,
-            }}
+            style={style}
             className="w-[270px] sm:w-[285px] max-w-[calc(100vw-24px)] bg-white dark:bg-[#202020] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-xl overflow-hidden animate-in fade-in-50 zoom-in-95 duration-100 text-xs select-none"
           >
             {viewMode === 'preview' ? (

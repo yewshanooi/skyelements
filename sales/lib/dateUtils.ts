@@ -98,6 +98,14 @@ export function formatDateInput(
     return { value: raw, cursorPosition };
   }
 
+  // A pasted ISO date already has a year. Grouping its digits as DD/MM/YYYY corrupts it.
+  if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(raw.trim())) {
+    const parsed = parseDateString(raw);
+    if (!parsed) return { value: raw, cursorPosition };
+    const value = formatDateDisplay(parsed);
+    return { value, cursorPosition: value.length };
+  }
+
   const digits = raw.replace(/\D/g, '').slice(0, 8);
   const digitsBeforeCursor = Math.min(
     raw.slice(0, cursorPosition).replace(/\D/g, '').length,
@@ -116,6 +124,18 @@ export function formatDateInput(
     (digitsBeforeCursor >= 4 ? 1 : 0);
 
   return { value, cursorPosition: formattedCursor };
+}
+
+// React applies the controlled value before the next frame. Restore the caret after inserted slashes.
+export function readDateInput(input: HTMLInputElement): string {
+  const raw = input.value;
+  const { value, cursorPosition } = formatDateInput(raw, input.selectionStart ?? raw.length);
+  if (value !== raw) {
+    requestAnimationFrame(() => {
+      if (input.value === value) input.setSelectionRange(cursorPosition, cursorPosition);
+    });
+  }
+  return value;
 }
 
 /**
@@ -150,9 +170,7 @@ export function parseDateString(raw?: string): string | null {
     const y = parseInt(ymdMatch[1], 10);
     const m = parseInt(ymdMatch[2], 10);
     const d = parseInt(ymdMatch[3], 10);
-    if (isValidDateParts(y, m, d)) {
-      return formatIsoParts(y, m, d);
-    }
+    return isValidDateParts(y, m, d) ? formatIsoParts(y, m, d) : null;
   }
 
   // 2. DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY or DD/MM/YY
@@ -232,6 +250,9 @@ export function parseDateString(raw?: string): string | null {
       return formatIsoParts(y2, m2, d2);
     }
   }
+
+  // Native parsing rolls impossible dates such as February 30 into the next month.
+  if (dmyMatch || dmMatch || dayMonthYearMatch || monthDayYearMatch) return null;
 
   const parsedNative = new Date(input);
   if (!isNaN(parsedNative.getTime())) {

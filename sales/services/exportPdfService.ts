@@ -56,10 +56,20 @@ const getFilterSummaryString = (filters?: FilterState): string => {
   if (filters.paymentStatuses && filters.paymentStatuses.length > 0) {
     parts.push(`Payment: ${filters.paymentStatuses.join(', ')}`);
   }
+  if (filters.paymentMethods?.length) {
+    parts.push(`Method: ${filters.paymentMethods.join(', ')}`);
+  }
   if (filters.search && filters.search.trim()) {
     parts.push(`Query: "${filters.search.trim()}"`);
   }
-  if (filters.dateRange && filters.dateRange !== 'all') {
+  const { startDate, endDate } = filters.dateFilter ?? {};
+  if (startDate && endDate) {
+    parts.push(`Dates: ${formatDateDisplay(startDate)} - ${formatDateDisplay(endDate)}`);
+  } else if (startDate) {
+    parts.push(`Date: ${formatDateDisplay(startDate)}`);
+  } else if (endDate) {
+    parts.push(`Through: ${formatDateDisplay(endDate)}`);
+  } else if (filters.dateRange && filters.dateRange !== 'all') {
     parts.push(`Range: ${filters.dateRange}`);
   }
 
@@ -587,11 +597,11 @@ function hexToRgb(hex: string): [number, number, number] {
  * Section 1: Sales Line Items Ledger (Table Page)
  * Section 2: Sales & Financial Analytics (Chart Page)
  */
-export async function generateSalesPdfReport(
+export function buildSalesPdfReport(
   sales: SaleItem[],
   filters?: FilterState,
   options?: ExportPdfOptions
-): Promise<void> {
+): jsPDF {
   if (!sales || sales.length === 0) {
     throw new Error('No sales records to export.');
   }
@@ -658,7 +668,10 @@ export async function generateSalesPdfReport(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(203, 213, 225); // slate-300
-    doc.text(filterSummary, pageWidth - marginX - 8, 20.8, { align: 'right' });
+    // Reserve space for the dashboard title and keep long filter lists inside the bar.
+    const lines: string[] = doc.splitTextToSize(filterSummary, pageWidth - 2 * marginX - 78);
+    if (lines.length > 2) lines[1] += '...';
+    doc.text(lines.slice(0, 2), pageWidth - marginX - 8, lines.length > 1 ? 18.5 : 20.8, { align: 'right' });
   }
 
   // Quick KPI Highlights Strip
@@ -1161,7 +1174,15 @@ export async function generateSalesPdfReport(
     doc.text(`Page ${i} of ${totalPages}`, pageWidth - marginX, pageHeight - 6.5, { align: 'right' });
   }
 
-  // 3. Save & trigger download
+  return doc;
+}
+
+export async function generateSalesPdfReport(
+  sales: SaleItem[],
+  filters?: FilterState,
+  options?: ExportPdfOptions
+): Promise<void> {
+  const doc = buildSalesPdfReport(sales, filters, options);
   const defaultFilename = `Sales_Dashboard_${new Date().toISOString().slice(0, 10)}.pdf`;
   const filename = options?.filename || defaultFilename;
   doc.save(filename);

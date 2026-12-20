@@ -1,6 +1,6 @@
 'use client';
 
-import { sortByPinned } from "@/lib/utils";
+import { setItemPinned, sortByPinned } from "@/lib/utils";
 import { useState, useSyncExternalStore, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -904,13 +904,15 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const scrollToMessageIdRef = useRef<string | null>(null);
   const animateMessageScrollRef = useRef(false);
   const chatRevision = useRef(0);
+  const activeChatIdRef = useRef(activeChatId);
   const dragCounterRef = useRef(0);
 
   useLayoutEffect(() => {
+    activeChatIdRef.current = activeChatId;
     promptRef.current = prompt;
     loadingRef.current = loading;
     pendingAttachmentsRef.current = pendingAttachments;
-  }, [prompt, loading, pendingAttachments]);
+  }, [activeChatId, prompt, loading, pendingAttachments]);
 
   useEffect(() => {
     let active = true;
@@ -1020,22 +1022,19 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     try {
       await deleteAiChat(chatId);
       setChats((prev) => prev.filter((c) => c.id !== chatId));
-      if (activeChatId === chatId) {
+      // The user may have switched chats while deletion was pending.
+      if (activeChatIdRef.current === chatId) {
         handleNewChat();
       }
     } catch (err) {
       console.error("Failed to delete chat:", err);
     }
-  }, [activeChatId, handleNewChat]);
+  }, [handleNewChat]);
 
   const handleTogglePinChat = useCallback(async (chatId: string, currentPinStatus: boolean) => {
     try {
       await togglePinAiChat(chatId, !currentPinStatus);
-      setChats((prev) =>
-        sortByPinned(
-          prev.map((c) => (c.id === chatId ? { ...c, is_pinned: !currentPinStatus } : c))
-        )
-      );
+      setChats(prev => setItemPinned(prev, chatId, !currentPinStatus));
     } catch (err) {
       console.error("Failed to toggle pin on chat:", err);
     }

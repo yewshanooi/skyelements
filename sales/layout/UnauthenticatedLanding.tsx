@@ -42,7 +42,7 @@ export const UnauthenticatedLanding: FC<UnauthenticatedLandingProps> = ({ onOpen
   };
   return (
     <div className="flex-1 flex flex-col">
-      <NavigationBar forceShow />
+      <NavigationBar />
 
       <main className="flex flex-1 flex-col items-center justify-start p-8 pt-16 lg:pt-24">
         {/* Header / Hero */}

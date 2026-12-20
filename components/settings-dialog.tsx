@@ -159,6 +159,10 @@ function formatResetCountdown(resetAt: number, now: number): string {
   return `Limit resets in ${hours} ${hourLabel} ${minutes} ${minuteLabel}.`
 }
 
+function profileFields({ displayName, avatarUrl, systemInstruction }: UserProfile) {
+  return { displayName, avatarUrl, systemInstruction }
+}
+
 export function SettingsDialog({
   open,
   onOpenChange,
@@ -175,22 +179,14 @@ export function SettingsDialog({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Profile form and saved state
-  const [form, setForm] = useState({
-    displayName: user.displayName,
-    avatarUrl: user.avatarUrl,
-    systemInstruction: user.systemInstruction,
-  })
+  const [form, setForm] = useState(() => profileFields(user))
   const [saved, setSaved] = useState(form)
   const [previousUser, setPreviousUser] = useState(user)
 
   // Reset drafts before rendering a newly received profile.
   if (previousUser !== user) {
     setPreviousUser(user)
-    const next = {
-      displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
-      systemInstruction: user.systemInstruction,
-    }
+    const next = profileFields(user)
     setForm(next)
     setSaved(next)
   }
@@ -215,15 +211,11 @@ export function SettingsDialog({
   const [signingOut, setSigningOut] = useState(false)
   const [accountError, setAccountError] = useState<string | null>(null)
 
-  const syncProfile = (updated: UserProfile, notify = false) => {
-    const next = {
-      displayName: updated.displayName,
-      avatarUrl: updated.avatarUrl,
-      systemInstruction: updated.systemInstruction,
-    }
+  const syncProfile = (updated: UserProfile) => {
+    const next = profileFields(updated)
     setForm(next)
     setSaved(next)
-    if (notify) onProfileUpdated?.(updated)
+    onProfileUpdated?.(updated)
   }
 
   useEffect(() => {
@@ -304,7 +296,7 @@ export function SettingsDialog({
 
       await deletePreviousAvatar(supabase, saved.avatarUrl, user.id, uploadedAvatarPath)
 
-      syncProfile(updatedProfile, true)
+      syncProfile(updatedProfile)
       setCropDialogOpen(false)
       setCropImageSrc(null)
       setProfileError(null)
@@ -331,7 +323,7 @@ export function SettingsDialog({
       const supabase = createClient()
       await deletePreviousAvatar(supabase, saved.avatarUrl, user.id)
 
-      syncProfile(updatedProfile, true)
+      syncProfile(updatedProfile)
       setCropDialogOpen(false)
       setCropImageSrc(null)
     } catch (error) {
@@ -348,7 +340,7 @@ export function SettingsDialog({
 
     try {
       const updatedProfile = await updateProfile(form)
-      syncProfile(updatedProfile, true)
+      syncProfile(updatedProfile)
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : "Failed to save your profile.")
     } finally {
