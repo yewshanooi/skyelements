@@ -1,19 +1,19 @@
 # SkyElements refactor tracker
 
-**Status** — The initial cleanup is committed at `7629aa5`. The follow-up changes are in the working tree. Automated checks are green. Live signed-in workflows still need verification.
+**Status** — The initial cleanup and follow-up are committed at `7629aa5` and `88f7913`. The current batch restores missing regression tests and verifies editor compatibility. Live signed-in workflows still need verification.
 
 ## Results
 
 | Measure | Before | After |
 | --- | ---: | ---: |
-| Project files (after count includes tracker) | 282 | 262 |
-| TypeScript and TSX modules | 221 | 199 |
+| Project files (after count includes tracker) | 282 | 264 |
+| TypeScript and TSX modules | 221 | 200 |
 | Direct dependencies removed / added | — | 10 / 1 |
 | Directories retired | — | 9 |
 | ESLint errors | 62 | 0 |
 | ESLint warnings | 38 | 0 |
 
-Counts include untracked source files and exclude ignored files. The final import trace reached all 199 TypeScript modules. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
+Counts include untracked source files and exclude ignored files. The import trace reached all 200 TypeScript modules. It started from the route and configuration entry points and followed relative paths, aliases, type imports and literal dynamic imports. The two local CSS imports were checked separately. All 19 public filenames occur in source or README. All 29 migrations remain intact.
 
 Reduce the number of places a developer needs to look for one feature. Remove confirmed dead code, consolidate duplicate behavior, and preserve existing URLs, stored data, permissions and user workflows. Track each batch here through verification and rollback.
 
@@ -63,7 +63,7 @@ The import trace confirmed that the following modules were outside the active gr
 
 - [x] Move `editor.tsx`, `nodes.ts` and `plugins.tsx` from `components/blocks/editor-00/` directly into `components/editor/`. This retires two nested directories. Keep the existing `nodes/` and `plugins/` subdirectories for individual implementations.
 - [x] Update both imports in `app/notes/note-client.tsx`, check internal imports and run `git grep -n 'blocks/editor-00' -- app components lib hooks sales`. Expect no matches.
-- [ ] Verify editor theme CSS, plugin registration and serialized node names. Keep the registry configuration in `components.json` consistent with future editor updates.
+- [x] Verify editor theme CSS, plugin registration and serialized node names. Keep the registry configuration in `components.json` consistent with future editor updates.
 
 ### 4. Feature verification
 
@@ -106,7 +106,7 @@ The Bun suite in `lib/regression.test.mjs` covers shared ordering, Pacific day b
 | Sales | Create and edit a test sale. Filters, formulas and totals agree across relevant views. Check table, chart, map, kanban, timeline and invoice PDF output. |
 | Public routes | Follow navigation links on mobile and desktop. Confirm branding downloads, images and copy buttons work. |
 
-Only the follow-up batch is uncommitted. Review tracked changes and new files together. After committing a batch, use `git revert <commit>` to reverse it if needed, then rerun the failing check. Keep unrelated changes intact. Any required database change gets a new migration and its own recovery plan.
+Review tracked changes and new files together. After committing a batch, use `git revert <commit>` to reverse it if needed, then rerun the failing check. Keep unrelated changes intact. Any required database change gets a new migration and its own recovery plan.
 
 ## Change log
 
@@ -130,3 +130,11 @@ Only the follow-up batch is uncommitted. Review tracked changes and new files to
 - Verification used Node 24.24.0 and Bun 1.4.5. Five automated tests passed with 19 assertions. No lint rules were disabled.
 - Temporary headless Edge fixtures verified note title and serialized content saves, Markdown loading, stale chat responses, calendar navigation, picker dismissal, Sales search, tab clicks, dragging and Back navigation. The fixtures used local substitutes for data services.
 - Production checks covered 11 signed-out routes in Edge, including login redirects, a media kit link check and the Sodium copy action with a simulated clipboard. Real account writes, AI calls, file uploads and invoice printing remain unverified.
+
+## Editor verification after `88f7913`
+
+- The committed tree lacked the documented Bun suite. Recreated the five shared regression tests and added three in `app/notes/note-content.test.mjs`. All eight passed with 25 assertions.
+- Extracted `parseNoteContent` unchanged into `app/notes/note-content.ts`. Local fixtures exercise the Notes parser and Lexical registry with saved images, code highlighting, tables, columns and YouTube embeds. Markdown headings, links and bold text survive serialization. Empty and plain-text notes are covered too.
+- Compared the moved node and plugin registries, custom nodes, theme files and `components.json` with `b099177`. They are unchanged. Confirmed the production CSS contains `.EditorTheme__code` and no source imports use the old setup path.
+- Node 24.24.0 passed ESLint with zero warnings allowed, TypeScript and the Turbopack production build with placeholder Supabase settings. The import trace reached all 200 TypeScript modules.
+- Live verification still needs a disposable account with existing notes and a new note edited and reloaded through the UI. No account data was used in these tests.

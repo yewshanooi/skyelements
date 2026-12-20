@@ -10,7 +10,7 @@
     "test": "bun test"
   },
   "engines": {
-    "node": "24.x"
+    "node": "^26.15.1"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

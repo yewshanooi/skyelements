@@ -2,38 +2,19 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { LoadingBar } from "@/components/ui/loading-bar";
-import { createEditor, type SerializedEditorState } from "lexical";
-import { $convertFromMarkdownString, TRANSFORMERS } from "@lexical/markdown";
+import type { SerializedEditorState } from "lexical";
 import {
   getNote,
   updateNote,
   type Note,
 } from "./note-actions";
 import { Editor } from "@/components/editor/editor";
-import { nodes } from "@/components/editor/nodes";
+import { parseNoteContent } from "./note-content";
 
 interface NoteClientProps {
   noteId: string;
   initialNote?: Note | null;
   onNoteActivity?: (noteId: string, title: string) => void;
-}
-
-function parseNoteContent(content?: string): SerializedEditorState | undefined {
-  if (!content) return undefined;
-
-  try {
-    const parsed = JSON.parse(content) as { root?: unknown };
-    if (parsed?.root) return parsed as SerializedEditorState;
-  } catch {
-    // AI-created notes may contain markdown/plain text instead of editor JSON.
-  }
-
-  const editor = createEditor({ namespace: "NoteMarkdownParser", nodes });
-  editor.update(() => {
-    $convertFromMarkdownString(content, TRANSFORMERS);
-  }, { discrete: true });
-
-  return editor.getEditorState().toJSON();
 }
 
 export function NoteClient({ noteId, initialNote, onNoteActivity }: NoteClientProps) {
