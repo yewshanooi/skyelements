@@ -2,17 +2,19 @@
 
 import { GoogleGenAI, Content, ThinkingLevel, type ThinkingConfig } from '@google/genai';
 import {
+  AI_DAILY_REQUEST_LIMITS,
+  getPacificCalendarDate,
+  type AiDailyUsage,
+  type AiModelId,
   ALLOWED_MODEL_IDS,
   DEFAULT_THINKING_EFFORT,
   normalizeThinkingEffort,
   type ThinkingEffort,
-} from '@/lib/models';
+} from '@/lib/ai/models';
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { AI_DAILY_REQUEST_LIMITS, type AiDailyUsage, type AiModelId } from './limits';
 import { AI_TOOLS, executeAiTool } from './tools';
 import { loadUserSalesOptions } from '@/sales/lib/optionLookup';
-import { getPacificCalendarDate } from '@/sales/lib/dateUtils';
 import {
   buildOptimizedAiHistory,
   buildAiSystemInstruction,
@@ -257,7 +259,7 @@ export async function generateAiResponse(
       config: {
         ...(thinkingConfig ? { thinkingConfig } : {}),
         systemInstruction,
-        tools: [{ functionDeclarations: AI_TOOLS as any }],
+        tools: [{ functionDeclarations: AI_TOOLS }],
       },
     });
 
@@ -270,8 +272,7 @@ export async function generateAiResponse(
     for (let round = 0; round < maxToolRounds; round += 1) {
       const candidate = response.candidates?.[0];
       const functionCalls = candidate?.content?.parts
-        ?.filter((part: any) => Boolean(part.functionCall))
-        .map((part: any) => part.functionCall);
+        ?.flatMap(({ functionCall }) => functionCall?.name ? [{ ...functionCall, name: functionCall.name }] : []);
 
       if (!functionCalls || functionCalls.length === 0) {
         return {
@@ -284,10 +285,10 @@ export async function generateAiResponse(
       await reserveAiRequest(user.id, model);
 
       const toolExecutions = await Promise.all(
-        functionCalls.map(async (call: any) => {
+        functionCalls.map(async (call) => {
           const toolRes = await executeAiTool(
             call.name,
-            (call.args as Record<string, unknown>) || {},
+            call.args ?? {},
             supabase,
             user.id
           );
@@ -331,7 +332,7 @@ export async function generateAiResponse(
         'The requested tools completed, but I could not generate a final response. Please try again.',
       toolResults: toolResultsAccumulator,
     };
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AiDailyLimitError) {
       return { text: getAiLimitMessage(error.reason) };
     }
@@ -343,12 +344,13 @@ export async function generateAiResponse(
 
     console.error('[AI Actions] Error generating content:', error);
 
-    if (error?.status === 429) {
+    const status = getErrorStatus(error);
+    if (status === 429) {
       return {
         text: `⚠️ **Quota Exceeded**\n\nThe free quota for the ${model} model has been reached. Please switch to another model or try again later.`,
       };
     }
-    if (error?.status === 503) {
+    if (status === 503) {
       return {
         text: '⚠️ **Service Temporarily Unavailable**\n\nGoogle Gemini is experiencing heavy demand right now. Please try again in a few moments.',
       };
@@ -357,6 +359,10 @@ export async function generateAiResponse(
       text: "Sorry, I couldn't complete your request at this time. Please try again.",
     };
   }
+}
+
+function getErrorStatus(error: unknown) {
+  return error && typeof error === 'object' && 'status' in error ? error.status : undefined;
 }
 
 function sanitizeSalesInsightData(input: unknown): SalesInsightData | null {
@@ -522,7 +528,7 @@ export async function generateSalesInsight(
     }
 
     return { text: summary, cached: false };
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AiDailyLimitError) {
       return { error: getAiLimitMessage(error.reason).replace(/\*\*/g, '') };
     }
@@ -530,10 +536,11 @@ export async function generateSalesInsight(
       return { error: 'AI insights are temporarily unavailable because usage limits could not be checked.' };
     }
     console.error('[AI Actions] Error generating sales insight:', error);
-    if (error?.status === 429) {
+    const status = getErrorStatus(error);
+    if (status === 429) {
       return { error: 'The AI service is busy or its quota has been reached. Please try again later.' };
     }
-    if (error?.status === 503) {
+    if (status === 503) {
       return { error: 'The AI service is temporarily unavailable. Please try again shortly.' };
     }
     return { error: 'Could not generate an AI insight right now. Please try again.' };
@@ -691,7 +698,7 @@ export async function saveAiMessage(
   chatId: string,
   role: 'user' | 'assistant',
   content: string,
-  toolCalls?: any[],
+  toolCalls?: AiToolResult[],
   attachments: AiAttachmentRef[] = [],
 ): Promise<AiMessage> {
   const { supabase, user } = await getAuthenticatedClient();

@@ -19,15 +19,15 @@ import {
 import type { SaleItem } from '@/sales/types';
 import { geocodeAddress, type LocationSuggestion } from '@/sales/lib/geocoder';
 import { useLocationSearch } from '@/sales/hooks/useLocationSearch';
-import { normalizeCoordinates, extractEmbeddedCoordinates } from '@/sales/lib/locationParser';
+import { groupMapSales, normalizeCoordinates, extractEmbeddedCoordinates } from '@/sales/lib/locationParser';
 import { MAPLIBRE_WORKER_URL, MAP_STYLE, createPinElement, createSearchPinElement } from '@/sales/lib/mapShared';
 import { NotionFilterBar } from '@/sales/filters/NotionFilterBar';
-import { filterSales, type FilterState } from '@/sales/lib/filterUtils';
+import { type FilterState } from '@/sales/lib/filterUtils';
 import { formatDateDisplay } from '@/sales/lib/dateUtils';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
 interface MapViewProps {
-  sales: SaleItem[];
+  filteredSales: SaleItem[];
   filters: FilterState;
   onFiltersChange: (filters: FilterState) => void;
   onSelectSale: (sale: SaleItem) => void;
@@ -149,7 +149,8 @@ function buildPlacePopupContent(place: LocationSuggestion): HTMLDivElement {
     : 'Location';
   const address = buildPlaceAddress(place) || place.displayName;
   const osmUrl = `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=18/${place.lat}/${place.lng}`;
-  const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent([title, address].filter(Boolean).join(', '))}`;
+  const search = address === place.displayName ? address : [title, address].filter(Boolean).join(', ');
+  const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(search)}`;
   const website = place.website && /^https?:\/\/\S+$/i.test(place.website) ? place.website : null;
   const detailRows = [
     address ? `<div class="text-[11px] text-neutral-600 dark:text-neutral-400 flex items-start gap-1.5 leading-relaxed">
@@ -183,22 +184,15 @@ function buildPlacePopupContent(place: LocationSuggestion): HTMLDivElement {
   return popupContent;
 }
 
-function computeSalesBounds(sales: SaleItem[]): LngLatBounds | null {
+function computeSalesBounds(pins: { lat: number; lng: number }[]): LngLatBounds {
   const bounds = new LngLatBounds();
-  let count = 0;
-  for (const s of sales) {
-    const norm = normalizeCoordinates(s.latitude, s.longitude);
-    if (norm) {
-      bounds.extend([norm.lng, norm.lat]);
-      count++;
-    }
-  }
-  return count > 0 ? bounds : null;
+  for (const { lat, lng } of pins) bounds.extend([lng, lat]);
+  return bounds;
 }
 
 
 export const MapView: FC<MapViewProps> = ({
-  sales,
+  filteredSales,
   filters,
   onFiltersChange,
   onSelectSale,
@@ -277,28 +271,10 @@ export const MapView: FC<MapViewProps> = ({
     };
   }, [isMapSearchOpen]);
 
-  // Filtered dataset
-  const filteredSales = useMemo(() => {
-    return filterSales(sales, filters);
-  }, [sales, filters]);
-
-  // Separate located sales from unlocated sales
-  const locatedSales = useMemo(() => {
-    return filteredSales.filter(
-      (s) => normalizeCoordinates(s.latitude, s.longitude) !== null
-    );
-  }, [filteredSales]);
-
-  const unlocatedSales = useMemo(() => {
-    return filteredSales.filter(
-      (s) => normalizeCoordinates(s.latitude, s.longitude) === null
-    );
-  }, [filteredSales]);
-
-  // Count unlocated items that have an address string ready to be geocoded
-  const geocodableUnlocatedSales = useMemo(() => {
-    return unlocatedSales.filter((s) => s.location && s.location.trim().length > 0);
-  }, [unlocatedSales]);
+  const { locatedSales, unlocatedSales, geocodableUnlocatedSales } = useMemo(
+    () => groupMapSales(filteredSales),
+    [filteredSales]
+  );
 
   // Initialize Map
   useEffect(() => {
@@ -337,7 +313,7 @@ export const MapView: FC<MapViewProps> = ({
       markers.clear();
       hasInitializedBoundsRef.current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
 
@@ -382,12 +358,10 @@ export const MapView: FC<MapViewProps> = ({
     const entries = markersRef.current;
     const seen = new Set<string>();
 
-    for (const sale of locatedSales) {
-      const norm = normalizeCoordinates(sale.latitude, sale.longitude);
-      if (!norm) continue;
+    for (const { sale, lat, lng } of locatedSales) {
       seen.add(sale.id);
 
-      const signature = [norm.lat, norm.lng, sale.item, sale.customer, sale.date, sale.sales, sale.location].join('|');
+      const signature = [lat, lng, sale.item, sale.customer, sale.date, sale.sales, sale.location].join('|');
       const existing = entries.get(sale.id);
       if (existing) {
         existing.sale = sale;
@@ -419,7 +393,7 @@ export const MapView: FC<MapViewProps> = ({
         }).setDOMContent(popupContent);
 
         const marker = new Marker({ element: createPinElement(), anchor: 'bottom' })
-          .setLngLat([norm.lng, norm.lat])
+          .setLngLat([lng, lat])
           .setPopup(popup)
           .addTo(map);
 
@@ -439,10 +413,7 @@ export const MapView: FC<MapViewProps> = ({
     // Auto-fit bounds ONLY on initial load and when no specific pin is forced
     if (!hasInitializedBoundsRef.current && locatedSales.length > 0 && !selectedSalePin) {
       hasInitializedBoundsRef.current = true;
-      const bounds = computeSalesBounds(locatedSales);
-      if (bounds) {
-        map.fitBounds(bounds, { padding: 60, maxZoom: 12, duration: 600 });
-      }
+      map.fitBounds(computeSalesBounds(locatedSales), { padding: 60, maxZoom: 12, duration: 600 });
     }
   }, [locatedSales, selectedSalePin]);
 
@@ -518,10 +489,7 @@ export const MapView: FC<MapViewProps> = ({
     const map = mapInstanceRef.current;
     if (!map || locatedSales.length === 0) return;
 
-    const bounds = computeSalesBounds(locatedSales);
-    if (bounds) {
-      map.fitBounds(bounds, { padding: 60, maxZoom: 10, duration: 600 });
-    }
+    map.fitBounds(computeSalesBounds(locatedSales), { padding: 60, maxZoom: 10, duration: 600 });
   };
 
   const handleMapSearchSelection = (place: LocationSuggestion) => {

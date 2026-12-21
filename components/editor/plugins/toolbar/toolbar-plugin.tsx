@@ -1,48 +1,47 @@
-"use client"
+import { useState, type ComponentProps } from "react";
+import { cn } from "cn";
+import { ChevronDown } from "lucide-react";
 
-import { useEffect, useState } from "react"
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { COMMAND_PRIORITY_CRITICAL, SELECTION_CHANGE_COMMAND } from "lexical"
+import { Button } from "@/components/editor/ui/button";
 
-import { ToolbarContext } from "@/components/editor/context/toolbar-context"
-import { useEditorModal } from "@/components/editor/editor-hooks/use-modal"
-
-export function ToolbarPlugin({
+export function Toolbar({
+  className,
   children,
-}: {
-  children: (props: { blockType: string }) => React.ReactNode
-}) {
-  const [editor] = useLexicalComposerContext()
-
-  const [activeEditor, setActiveEditor] = useState(editor)
-  const [blockType, setBlockType] = useState<string>("paragraph")
-
-  const [modal, showModal] = useEditorModal()
-
-  const $updateToolbar = () => {}
-
-  useEffect(() => {
-    return activeEditor.registerCommand(
-      SELECTION_CHANGE_COMMAND,
-      (_payload, newEditor) => {
-        setActiveEditor(newEditor)
-        return false
-      },
-      COMMAND_PRIORITY_CRITICAL
-    )
-  }, [editor])
+  ...props
+}: ComponentProps<"div">) {
+  const [expanded, setExpanded] = useState(false);
 
   return (
-    <ToolbarContext
-      activeEditor={activeEditor}
-      $updateToolbar={$updateToolbar}
-      blockType={blockType}
-      setBlockType={setBlockType}
-      showModal={showModal}
+    <div
+      data-slot="toolbar"
+      className={cn(
+        "flex w-full items-start rounded-t-lg border-b bg-muted/30",
+        className,
+      )}
+      {...props}
     >
-      {modal}
-
-      {children({ blockType })}
-    </ToolbarContext>
-  )
+      <div
+        role="toolbar"
+        className={cn(
+          "relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 py-2 scrollbar-thin [&>*]:shrink-0",
+          expanded && "md:max-h-[35vh] md:flex-wrap md:overflow-y-auto",
+        )}
+      >
+        {children}
+      </div>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        className="me-1 mt-2 hidden md:inline-flex"
+        aria-expanded={expanded}
+        aria-label="Show all tools"
+        title="Show all tools"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <ChevronDown
+          className={cn("transition-transform", expanded && "rotate-180")}
+        />
+      </Button>
+    </div>
+  );
 }

@@ -1,5 +1,5 @@
 import type { DateFilterConfig } from '@/sales/types/filter';
-import type { SaleItem, SortField, SortOrder } from '@/sales/types';
+import type { SaleItem, SortField, SortOrder, ViewMode } from '@/sales/types';
 
 export type PropertyType = 'category' | 'store' | 'orderStatus' | 'paymentStatus' | 'paymentMethod' | 'date';
 
@@ -23,6 +23,16 @@ export const DEFAULT_EMPTY_FILTERS: FilterState = {
   paymentMethods: [],
   dateRange: 'all',
 };
+
+// Preserve repeated filters and unknown query keys when redirecting to a view.
+export function salesViewPath(view: ViewMode, params: Record<string, string | string[] | undefined>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+    for (const entry of Array.isArray(value) ? value : [value]) query.append(key, entry);
+  }
+  return `/sales/${view}${query.size ? '?' + query : ''}`;
+}
 
 interface ParsedUrlState {
   filters: FilterState;
@@ -54,28 +64,17 @@ export function parseFiltersFromSearchParams(
     return { filters: { ...DEFAULT_EMPTY_FILTERS } };
   }
 
-  let getVal: (key: string) => string | string[] | null = () => null;
+  let getVal: (key: string) => string | string[] | null;
 
-  if (typeof searchParams === 'string') {
-    const sp = new URLSearchParams(searchParams.startsWith('?') ? searchParams.slice(1) : searchParams);
-    getVal = (k: string) => {
-      const all = sp.getAll(k);
-      if (all.length > 1) return all;
-      return sp.get(k);
-    };
-  } else if (typeof (searchParams as URLSearchParams).get === 'function') {
-    const sp = searchParams as URLSearchParams;
+  if (typeof searchParams === 'string' || searchParams instanceof URLSearchParams) {
+    const sp = typeof searchParams === 'string' ? new URLSearchParams(searchParams) : searchParams;
     getVal = (k: string) => {
       const all = sp.getAll(k);
       if (all.length > 1) return all;
       return sp.get(k);
     };
   } else {
-    const obj = searchParams as Record<string, string | string[] | undefined>;
-    getVal = (k: string) => {
-      const val = obj[k];
-      return val !== undefined ? val : null;
-    };
+    getVal = key => searchParams[key] ?? null;
   }
 
   const search = String(getVal('q') || getVal('search') || '').trim();
@@ -346,4 +345,22 @@ export function hasActiveFilters(filters?: FilterState | null): boolean {
   );
 }
 
+export function sortSales(
+  rows: SaleItem[],
+  field: SortField,
+  order: SortOrder,
+): SaleItem[] {
+  if (rows.length < 2) return rows;
 
+  // Compute sort keys once, without reordering the shared rows.
+  const keyed = rows.map(sale => {
+    let key = sale[field] ?? '';
+    if (field === 'date') key = Date.parse(sale.date) || 0;
+    else if (typeof key === 'string') key = key.toLowerCase();
+    return { sale, key };
+  });
+
+  const direction = order === 'asc' ? 1 : -1;
+  keyed.sort((a, b) => a.key < b.key ? -direction : a.key > b.key ? direction : 0);
+  return keyed.map(entry => entry.sale);
+}

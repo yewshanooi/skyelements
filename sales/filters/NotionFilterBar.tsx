@@ -219,24 +219,16 @@ export const NotionFilterBar: FC<NotionFilterBarProps> = ({
   useLayoutEffect(() => {
     if (isSortOpen || activeFilterPopover || isAddFilterOpen) {
       computePosition();
-    } else {
-      setCoords(null);
     }
   }, [isSortOpen, activeFilterPopover, isAddFilterOpen, filterSearchQuery, computePosition]);
 
   useEffect(() => {
     if (!isSortOpen && !activeFilterPopover && !isAddFilterOpen) return;
-
-    computePosition();
-    const handleScrollOrResize = () => {
-      computePosition();
-    };
-
-    window.addEventListener('resize', handleScrollOrResize);
-    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', computePosition);
+    window.addEventListener('scroll', computePosition, true);
     return () => {
-      window.removeEventListener('resize', handleScrollOrResize);
-      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', computePosition);
+      window.removeEventListener('scroll', computePosition, true);
     };
   }, [isSortOpen, activeFilterPopover, isAddFilterOpen, computePosition]);
 

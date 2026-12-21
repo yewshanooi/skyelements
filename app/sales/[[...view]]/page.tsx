@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SalesClient } from "@/sales/layout/SalesClient";
+import { salesViewPath } from "@/sales/lib/filterUtils";
 import { isViewMode } from "@/sales/types";
 import { fetchSalesAction } from "@/sales/services/salesActions";
 import { fetchOptionsAction } from "@/sales/services/optionsActions";
 import { fetchSettingsAction } from "@/sales/services/settingsActions";
-import { getPacificCalendarDate } from "@/sales/lib/dateUtils";
+import { getPacificCalendarDate } from "@/lib/ai/models";
 
 
 export const metadata: Metadata = {
@@ -23,25 +24,10 @@ export default async function SalesPage({
 }) {
   const { view } = await params;
 
-  // Case 1: Root /sales index -> Redirect to /sales/table preserving any query parameters
-  if (!view || view.length === 0) {
-    const sp = await searchParams;
-    const queryString = new URLSearchParams(
-      Object.entries(sp).flatMap(([k, v]) =>
-        Array.isArray(v) ? v.map((item) => [k, item]) : v !== undefined ? [[k, v]] : []
-      )
-    ).toString();
-
-    redirect(`/sales/table${queryString ? `?${queryString}` : ""}`);
+  const activeView = view?.[0];
+  if (!activeView || view?.length !== 1 || !isViewMode(activeView)) {
+    redirect(salesViewPath("table", await searchParams));
   }
-
-  // Case 2: Multi-segment or invalid view -> Default back to /sales/table
-  const rawView = view[0];
-  if (view.length > 1 || !isViewMode(rawView)) {
-    redirect("/sales/table");
-  }
-
-  const activeView = rawView;
 
   const supabase = await createClient();
   const {
@@ -49,7 +35,8 @@ export default async function SalesPage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(`/?auth=login&redirectTo=/sales/${encodeURIComponent(activeView)}`);
+    const redirectTo = salesViewPath(activeView, await searchParams);
+    redirect("/?" + new URLSearchParams({ auth: "login", redirectTo }));
   }
 
   const savedInsightPromise = (async () => {

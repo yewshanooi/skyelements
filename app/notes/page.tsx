@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PageClient } from "./page-client";
-import { signout } from "@/lib/actions/auth";
-import { getUserProfile } from "@/lib/profile";
-import { listNotes, getNote, type Note } from "./note-actions";
+import { listNotes, getNote, type Note, type NoteSummary } from "./note-actions";
 
 export const metadata: Metadata = {
   title: "Notes",
@@ -19,9 +17,7 @@ export default async function NotesPage() {
     redirect("/?auth=login&redirectTo=/notes");
   }
 
-  const user = getUserProfile(authUser);
-
-  let initialNotes: Note[] | undefined = undefined;
+  let initialNotes: NoteSummary[] | undefined = undefined;
   let initialActiveNote: Note | null = null;
 
   try {
@@ -36,8 +32,6 @@ export default async function NotesPage() {
 
   return (
     <PageClient
-      user={user}
-      signout={signout}
       initialNotes={initialNotes}
       initialActiveNote={initialActiveNote}
     />

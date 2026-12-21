@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SkyeClient } from "./skye-client";
 import { getUserProfile } from "@/lib/profile";
-import { isThinkingEffort, THINKING_EFFORT_PREFERENCE_KEY } from "@/lib/models";
+import { isThinkingEffort, THINKING_EFFORT_PREFERENCE_KEY } from "@/lib/ai/models";
 
 export const metadata: Metadata = {
   title: "Skye",

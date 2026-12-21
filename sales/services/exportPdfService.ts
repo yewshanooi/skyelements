@@ -56,10 +56,20 @@ const getFilterSummaryString = (filters?: FilterState): string => {
   if (filters.paymentStatuses && filters.paymentStatuses.length > 0) {
     parts.push(`Payment: ${filters.paymentStatuses.join(', ')}`);
   }
+  if (filters.paymentMethods?.length) {
+    parts.push(`Method: ${filters.paymentMethods.join(', ')}`);
+  }
   if (filters.search && filters.search.trim()) {
     parts.push(`Query: "${filters.search.trim()}"`);
   }
-  if (filters.dateRange && filters.dateRange !== 'all') {
+  const { startDate, endDate } = filters.dateFilter ?? {};
+  if (startDate && endDate) {
+    parts.push(`Dates: ${formatDateDisplay(startDate)} - ${formatDateDisplay(endDate)}`);
+  } else if (startDate) {
+    parts.push(`Date: ${formatDateDisplay(startDate)}`);
+  } else if (endDate) {
+    parts.push(`Through: ${formatDateDisplay(endDate)}`);
+  } else if (filters.dateRange && filters.dateRange !== 'all') {
     parts.push(`Range: ${filters.dateRange}`);
   }
 
@@ -204,9 +214,17 @@ function drawTrendChartCanvas(data: TrendDataPoint[]): string | null {
   return canvas.toDataURL('image/png');
 }
 
-/**
- * Renders Store Comparison & Donut Share onto an offscreen canvas
- */
+// Leave room for the column headings and a continuation note below the rows.
+const STORE_ROW_HEIGHT = 32;
+const STORE_ROWS_PER_CHART = 10;
+
+function storeMetrics(st: StoreComparisonPoint) {
+  return [
+    st.name, `${st.revShare.toFixed(1)}%`, formatCurrency(st.revenue),
+    formatCurrency(st.profit), `${st.margin.toFixed(1)}%`, String(st.orders), st.aov.toFixed(0),
+  ];
+}
+
 function drawStoreChartCanvas(
   stores: StoreComparisonPoint[],
   totalRevenue: number,
@@ -243,9 +261,10 @@ function drawStoreChartCanvas(
   ctx.fillText('Revenue share and profit margins across your stores', 24, 48);
 
   // Left Donut Chart
-  const donutCenterX = 145;
+  const useTable = stores.length > 2;
+  const donutCenterX = useTable ? 118 : 145;
   const donutCenterY = 250;
-  const outerR = 100;
+  const outerR = useTable ? 94 : 100;
   const innerR = 62;
 
   let startAngle = -Math.PI / 2;
@@ -275,17 +294,50 @@ function drawStoreChartCanvas(
   ctx.fillStyle = '#64748b';
   ctx.fillText('SHARE', donutCenterX, donutCenterY + 11);
 
+  // Three or more detailed cards cannot fit beside the donut at full size.
+  if (useTable) {
+    const rows = stores.slice(0, STORE_ROWS_PER_CHART);
+    const top = 74 + (STORE_ROWS_PER_CHART - rows.length) * STORE_ROW_HEIGHT / 2;
+    const headings = ['STORE', 'SHARE', 'REVENUE (RM)', 'PROFIT (RM)', 'MARGIN', 'ORDERS', 'AOV (RM)'];
+    const edges = [260, 400, 460, 552, 644, 703, 748, 801];
+    const drawRow = (cells: string[], y: number, header = false) => {
+      ctx.font = header ? 'bold 9.5px Helvetica, Arial, sans-serif' : 'bold 12px Helvetica, Arial, sans-serif';
+      cells.forEach((cell, i) => {
+        ctx.textAlign = i === 0 ? 'left' : 'right';
+        ctx.fillStyle = header ? '#64748b' : i === 3 ? '#059669' : i === 4 ? '#2563eb' : '#0f172a';
+        const x = i === 0 ? edges[i] : edges[i + 1] - 6;
+        ctx.fillText(cell, x, y, edges[i + 1] - edges[i] - 10);
+      });
+    };
+
+    drawRow(headings, top, true);
+    rows.forEach((st, index) => {
+      const y = top + (index + 1) * STORE_ROW_HEIGHT;
+      ctx.fillStyle = index % 2 === 0 ? '#f1f5f9' : '#f8fafc';
+      ctx.fillRect(236, y - 15, 565, 30);
+      ctx.fillStyle = storeColors[st.name] || '#3b82f6';
+      ctx.fillRect(244, y - 5, 10, 10);
+      drawRow(storeMetrics(st), y);
+    });
+    if (stores.length > rows.length) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '11px Helvetica, Arial, sans-serif';
+      ctx.fillText(`Showing ${rows.length} of ${stores.length} stores. Remaining stores follow the category matrix.`, 795, 430);
+    }
+    return canvas.toDataURL('image/png');
+  }
+
   // Right Side Store Detail Cards
   const cardX = 295;
   const cardW = width - cardX - 24;
   const availableH = height - 74 - 20;
-  const cardGap = stores.length > 2 ? 10 : 16;
+  const cardGap = 16;
   const cardH = Math.min(172, Math.floor((availableH - (stores.length - 1) * cardGap) / stores.length));
   let cardY = 74;
 
   stores.forEach((st) => {
     const color = storeColors[st.name] || '#3b82f6';
-    const revShare = totalRev > 0 ? ((st.revenue / totalRev) * 100).toFixed(1) : '0';
 
     // Store card background
     ctx.fillStyle = '#f8fafc';
@@ -307,13 +359,13 @@ function drawStoreChartCanvas(
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 16px Helvetica, Arial, sans-serif';
-    ctx.fillText(st.name, cardX + 22, cardY + 18);
 
     // Share Badge (pill shape on top-right, avoids collision)
     const badgeW = 135;
     const badgeH = 24;
     const badgeX = cardX + cardW - badgeW - 18;
     const badgeY = cardY + 14;
+    ctx.fillText(st.name, cardX + 22, cardY + 18, badgeX - cardX - 32);
 
     ctx.fillStyle = color + '15';
     ctx.beginPath();
@@ -327,7 +379,7 @@ function drawStoreChartCanvas(
     ctx.textBaseline = 'middle';
     ctx.fillStyle = color;
     ctx.font = 'bold 11px Helvetica, Arial, sans-serif';
-    ctx.fillText(`${revShare}% Volume Share`, badgeX + badgeW / 2, badgeY + badgeH / 2);
+    ctx.fillText(`${st.revShare.toFixed(1)}% Revenue Share`, badgeX + badgeW / 2, badgeY + badgeH / 2, badgeW - 10);
 
     // Metrics Row - 4 equal columns
     const innerW = cardW - 44;
@@ -587,11 +639,11 @@ function hexToRgb(hex: string): [number, number, number] {
  * Section 1: Sales Line Items Ledger (Table Page)
  * Section 2: Sales & Financial Analytics (Chart Page)
  */
-export async function generateSalesPdfReport(
+export function buildSalesPdfReport(
   sales: SaleItem[],
   filters?: FilterState,
   options?: ExportPdfOptions
-): Promise<void> {
+): jsPDF {
   if (!sales || sales.length === 0) {
     throw new Error('No sales records to export.');
   }
@@ -658,7 +710,10 @@ export async function generateSalesPdfReport(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(203, 213, 225); // slate-300
-    doc.text(filterSummary, pageWidth - marginX - 8, 20.8, { align: 'right' });
+    // Reserve space for the dashboard title and keep long filter lists inside the bar.
+    const lines: string[] = doc.splitTextToSize(filterSummary, pageWidth - 2 * marginX - 78);
+    if (lines.length > 2) lines[1] += '...';
+    doc.text(lines.slice(0, 2), pageWidth - marginX - 8, lines.length > 1 ? 18.5 : 20.8, { align: 'right' });
   }
 
   // Quick KPI Highlights Strip
@@ -812,7 +867,7 @@ export async function generateSalesPdfReport(
       doc.setFontSize(9);
       doc.text('SALES DASHBOARD | CONTINUED', marginX + 8, 20.8);
     },
-    didParseCell: (data: any) => {
+    didParseCell: (data) => {
       // Ensure numeric cells in the total footer line are right aligned
       if (data.section === 'foot' && data.column.index >= 6 && data.column.index <= 9) {
         data.cell.styles.halign = 'right';
@@ -988,13 +1043,31 @@ export async function generateSalesPdfReport(
       5: { cellWidth: 42, halign: 'right' },
       6: { cellWidth: 38, halign: 'right' },
     },
-    didParseCell: (data: any) => {
+    didParseCell: (data) => {
       if (data.section === 'body' && data.column.index === 5) {
         data.cell.styles.textColor = [5, 150, 105];
         data.cell.styles.fontStyle = 'bold';
       }
     },
   });
+
+  if (storeData.length > STORE_ROWS_PER_CHART) {
+    doc.addPage('a4', 'landscape');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Multichannel Store Comparison (continued)', marginX, 16);
+    autoTable(doc, {
+      startY: 21,
+      margin: { left: marginX, right: marginX, bottom: 15 },
+      head: [['Store', 'Revenue Share', 'Gross Revenue (RM)', 'Net Profit (RM)', 'Margin', 'Orders', 'AOV (RM)']],
+      body: storeData.slice(STORE_ROWS_PER_CHART).map(storeMetrics),
+      styles: { fontSize: 8, halign: 'right' },
+      columnStyles: { 0: { halign: 'left' } },
+      headStyles: { fillColor: [15, 23, 42] },
+      rowPageBreak: 'avoid',
+    });
+  }
 
   // ==========================================================================
   // ANALYTICS (Chart Page - Page 2: Additional Charts & Leaderboards)
@@ -1071,7 +1144,7 @@ export async function generateSalesPdfReport(
       4: { cellWidth: 26, halign: 'right' },
       5: { cellWidth: 14, halign: 'right' },
     },
-    didParseCell: (data: any) => {
+    didParseCell: (data) => {
       if (data.section === 'body' && data.column.index === 4) {
         data.cell.styles.textColor = [5, 150, 105];
         data.cell.styles.fontStyle = 'bold';
@@ -1125,7 +1198,7 @@ export async function generateSalesPdfReport(
       4: { cellWidth: 26, halign: 'right' },
       5: { cellWidth: 14, halign: 'right' },
     },
-    didParseCell: (data: any) => {
+    didParseCell: (data) => {
       if (data.section === 'body' && data.column.index === 4) {
         data.cell.styles.textColor = [5, 150, 105];
         data.cell.styles.fontStyle = 'bold';
@@ -1161,7 +1234,15 @@ export async function generateSalesPdfReport(
     doc.text(`Page ${i} of ${totalPages}`, pageWidth - marginX, pageHeight - 6.5, { align: 'right' });
   }
 
-  // 3. Save & trigger download
+  return doc;
+}
+
+export async function generateSalesPdfReport(
+  sales: SaleItem[],
+  filters?: FilterState,
+  options?: ExportPdfOptions
+): Promise<void> {
+  const doc = buildSalesPdfReport(sales, filters, options);
   const defaultFilename = `Sales_Dashboard_${new Date().toISOString().slice(0, 10)}.pdf`;
   const filename = options?.filename || defaultFilename;
   doc.save(filename);

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef, memo } from "react";
+import { setItemPinned, sortByPinned } from "@/lib/utils";
+import { useState, useSyncExternalStore, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -102,17 +103,16 @@ import {
   MAX_INPUT_CHARS,
 } from "@/lib/ai/context";
 import { createClient } from "@/lib/supabase/client";
-import { AI_USAGE_UPDATED_EVENT } from "@/lib/ai/limits";
 import {
+  AI_USAGE_UPDATED_EVENT,
   DEFAULT_THINKING_EFFORT,
   getThinkingOptions,
   MODELS,
   THINKING_EFFORT_PREFERENCE_KEY,
-  isThinkingEffort,
   type ThinkingEffort,
-} from "@/lib/models";
+} from "@/lib/ai/models";
 import type { UserProfile } from "@/lib/profile";
-import { SkyeSidebar } from "./skye-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
 
 // ---------------------------------------------------------------------------
 // Helpers & Types
@@ -226,13 +226,6 @@ const compressImage = (imgFile: File): Promise<{ blob: Blob; previewUrl: string 
   });
 };
 
-function sortByPinned<T extends { is_pinned: boolean; updated_at: string }>(items: T[]): T[] {
-  return [...items].sort((a, b) => {
-    if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-    return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
-  });
-}
-
 type PendingAttachment = {
   id: string;
   file: File;
@@ -310,7 +303,7 @@ function ToolResultCard({ card }: { card: NonNullable<AiToolResult['card']> }) {
           <p className="text-muted-foreground">No notes found.</p>
         ) : (
           <div className="divide-y divide-border/40">
-            {notes.slice(0, 5).map((n: any) => (
+            {notes.slice(0, 5).map((n) => (
               <div key={n.id} className="py-1.5 flex items-center justify-between">
                 <span className="font-medium text-foreground truncate">{n.title || 'Untitled'}</span>
                 <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
@@ -389,7 +382,7 @@ function getAiToolMarkers(toolResults: AiToolResult[]): ToolMarkerItem[] {
   const markers: ToolMarkerItem[] = [];
 
   for (const tr of toolResults) {
-    const rawName = (tr.toolName || (tr as any).name || '').trim();
+    const rawName = (tr.toolName || ('name' in tr && typeof tr.name === 'string' ? tr.name : '')).trim();
     const lowerName = rawName.toLowerCase();
     if (!lowerName.startsWith('ai_') || seen.has(lowerName)) continue;
     seen.add(lowerName);
@@ -446,7 +439,7 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
                 <Attachment key={ai} size="sm" className="w-60 max-w-full">
                   {isImg && att.fileUrl ? (
                     <AttachmentMedia variant="image">
-                      <img src={att.fileUrl} alt={att.fileName} />
+                      <Image unoptimized width={40} height={40} src={att.fileUrl} alt={att.fileName} />
                     </AttachmentMedia>
                   ) : (
                     <AttachmentMedia>
@@ -487,7 +480,7 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
           align={isUser ? 'end' : 'start'}
           className={isUser ? 'pb-3 max-w-[90%] sm:max-w-[80%]' : 'pb-3'}
         >
-          <BubbleContent className={`text-base rounded-2xl${isLong ? ' whitespace-pre-line' : ''}`}>
+          <BubbleContent className={`text-sm rounded-2xl${isLong ? ' whitespace-pre-line' : ''}`}>
             {isUser ? (
               isLong ? (
                 <Collapsible open={open} onOpenChange={setOpen}>
@@ -512,7 +505,7 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
                 </ReactMarkdown>
               )
             ) : (
-              <div className="prose dark:prose-invert max-w-none overflow-x-auto overflow-y-hidden scrollbar-thin">
+              <div className="prose prose-sm dark:prose-invert max-w-none overflow-x-auto overflow-y-hidden scrollbar-thin">
                 <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS}>
                   {msg.content}
                 </ReactMarkdown>
@@ -633,7 +626,7 @@ const InputArea = memo(function InputArea({
                   <Attachment key={att.id} size="sm" className="w-60 max-w-full" state={att.state}>
                     {isImg && att.previewUrl ? (
                       <AttachmentMedia variant="image">
-                        <img src={att.previewUrl} alt={att.fileName} />
+                        <Image unoptimized width={40} height={40} src={att.previewUrl} alt={att.fileName} />
                       </AttachmentMedia>
                     ) : (
                       <AttachmentMedia>
@@ -864,6 +857,12 @@ const InputArea = memo(function InputArea({
 // Main SkyeClient Component
 // ---------------------------------------------------------------------------
 
+const subscribeToVoiceSupport = () => () => {};
+function supportsVoiceInput() {
+  const browser = window as SpeechRecognitionWindow;
+  return Boolean(browser.SpeechRecognition || browser.webkitSpeechRecognition);
+}
+
 export interface SkyeClientProps {
   user: UserProfile;
   initialThinkingEffort?: ThinkingEffort | null;
@@ -872,12 +871,11 @@ export interface SkyeClientProps {
 export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const [chats, setChats] = useState<AiChat[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [greeting, setGreeting] = useState("");
+  const [greeting, setGreeting] = useState(greetings[0]);
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
-  const [showLoadingBar, setShowLoadingBar] = useState(false);
 
   // Derive active chat title directly
   const activeChat = useMemo(() => chats.find((c) => c.id === activeChatId), [chats, activeChatId]);
@@ -894,7 +892,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
   // Voice dictation
   const [isListening, setIsListening] = useState(false);
-  const [isVoiceInputSupported, setIsVoiceInputSupported] = useState(false);
+  const isVoiceInputSupported = useSyncExternalStore(subscribeToVoiceSupport, supportsVoiceInput, () => false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -903,64 +901,43 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const loadingRef = useRef(loading);
   const pendingAttachmentsRef = useRef(pendingAttachments);
   const chatScrollContainerRef = useRef<HTMLDivElement>(null);
-  const messageScrollTargetRef = useRef<HTMLDivElement>(null);
   const scrollToMessageIdRef = useRef<string | null>(null);
   const animateMessageScrollRef = useRef(false);
-  const isCreatingNewChatRef = useRef(false);
+  const chatRevision = useRef(0);
+  const activeChatIdRef = useRef(activeChatId);
   const dragCounterRef = useRef(0);
 
-  promptRef.current = prompt;
-  loadingRef.current = loading;
-  pendingAttachmentsRef.current = pendingAttachments;
+  useLayoutEffect(() => {
+    activeChatIdRef.current = activeChatId;
+    promptRef.current = prompt;
+    loadingRef.current = loading;
+    pendingAttachmentsRef.current = pendingAttachments;
+  }, [activeChatId, prompt, loading, pendingAttachments]);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    if (loadingMessages) {
-      timer = setTimeout(() => setShowLoadingBar(true), 250);
-    } else {
-      setShowLoadingBar(false);
-    }
-    return () => clearTimeout(timer);
-  }, [loadingMessages]);
-
-  // Load chats on mount
-  useEffect(() => {
-    setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
+    let active = true;
     listAiChats()
       .then((loadedChats) => {
+        if (!active) return;
+        setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
         setChats(loadedChats);
       })
       .catch(console.error);
+    return () => { active = false; };
   }, []);
 
-  // Check speech recognition support
+  // A chat created by the composer already has its optimistic messages.
   useEffect(() => {
-    const speechWindow = window as SpeechRecognitionWindow;
-    const isSupported = Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition);
-    setIsVoiceInputSupported(isSupported);
-  }, []);
-
-
-  // Load chat messages when activeChatId changes
-  useEffect(() => {
-    if (!activeChatId) {
-      setMessages([]);
-      return;
-    }
-
-    if (isCreatingNewChatRef.current) {
-      isCreatingNewChatRef.current = false;
-      return;
-    }
-
-    setLoadingMessages(true);
+    if (!activeChatId || !loadingMessages) return;
+    let active = true;
     getAiMessages(activeChatId)
       .then((msgs) => {
+        if (!active) return;
         const displayMsgs: DisplayMessage[] = msgs.map((m) => ({
           id: m.id,
           role: m.role,
           content: m.content,
-          toolResults: (m.tool_calls as unknown as AiToolResult[]) || undefined,
+          toolResults: m.tool_calls ?? undefined,
           attachments: (m.attachments || []).map((a) => ({
             fileUrl: a.signedFileUrl || a.file_url,
             fileName: a.file_name,
@@ -976,15 +953,17 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         console.error("Failed to load AI messages:", err);
       })
       .finally(() => {
-        setLoadingMessages(false);
+        if (active) setLoadingMessages(false);
       });
-  }, [activeChatId]);
+    return () => { active = false; };
+  }, [activeChatId, loadingMessages]);
 
   useEffect(() => {
     const targetId = scrollToMessageIdRef.current;
-    const target = messageScrollTargetRef.current;
     const container = chatScrollContainerRef.current;
-    if (!targetId || !target || !container) return;
+    if (!targetId || !container) return;
+    const target = container.querySelector(`[data-message-id="${CSS.escape(targetId)}"]`);
+    if (!target) return;
 
     const top =
       target.getBoundingClientRect().top -
@@ -1006,6 +985,8 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const handleNewChat = useCallback(() => {
     scrollToMessageIdRef.current = null;
     animateMessageScrollRef.current = false;
+    chatRevision.current++;
+    setLoadingMessages(false);
     setActiveChatId(null);
     setMessages([]);
     setPrompt("");
@@ -1031,6 +1012,9 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     if (chatScrollContainerRef.current) {
       chatScrollContainerRef.current.scrollTop = 0;
     }
+    chatRevision.current++;
+    setMessages([]);
+    setLoadingMessages(true);
     setActiveChatId(chatId);
   }, [activeChatId]);
 
@@ -1038,22 +1022,19 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     try {
       await deleteAiChat(chatId);
       setChats((prev) => prev.filter((c) => c.id !== chatId));
-      if (activeChatId === chatId) {
+      // The user may have switched chats while deletion was pending.
+      if (activeChatIdRef.current === chatId) {
         handleNewChat();
       }
     } catch (err) {
       console.error("Failed to delete chat:", err);
     }
-  }, [activeChatId, handleNewChat]);
+  }, [handleNewChat]);
 
   const handleTogglePinChat = useCallback(async (chatId: string, currentPinStatus: boolean) => {
     try {
       await togglePinAiChat(chatId, !currentPinStatus);
-      setChats((prev) =>
-        sortByPinned(
-          prev.map((c) => (c.id === chatId ? { ...c, is_pinned: !currentPinStatus } : c))
-        )
-      );
+      setChats(prev => setItemPinned(prev, chatId, !currentPinStatus));
     } catch (err) {
       console.error("Failed to toggle pin on chat:", err);
     }
@@ -1159,7 +1140,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
               : att
           )
         );
-      } catch (err: any) {
+      } catch (err) {
         console.error("Failed to upload attachment:", err);
         setPendingAttachments((prev) =>
           prev.map((att) =>
@@ -1321,7 +1302,8 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const handleSend = async () => {
     const textToSend = prompt.trim();
     if (!textToSend && pendingAttachments.length === 0) return;
-    if (loading) return;
+    if (loading || loadingMessages) return;
+    const revision = chatRevision.current;
 
     stopVoiceInput();
 
@@ -1339,11 +1321,10 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     try {
       let chatId = activeChatId;
       if (!chatId) {
-        isCreatingNewChatRef.current = true;
         const title = textToSend.slice(0, 36) || "New chat";
         const newChat = await createAiChat(title, selectedModel);
         chatId = newChat.id;
-        setActiveChatId(chatId);
+        if (revision === chatRevision.current) setActiveChatId(chatId);
         setChats((prev) => sortByPinned([newChat, ...prev]));
       }
 
@@ -1368,9 +1349,11 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         attachments: displayAttachments,
       };
 
-      scrollToMessageIdRef.current = optimisticUserMsg.id;
-      animateMessageScrollRef.current = true;
-      setMessages((prev) => [...prev, optimisticUserMsg]);
+      if (revision === chatRevision.current) {
+        scrollToMessageIdRef.current = optimisticUserMsg.id;
+        animateMessageScrollRef.current = true;
+        setMessages((prev) => [...prev, optimisticUserMsg]);
+      }
 
       // Save user message in DB
       await saveAiMessage(chatId, 'user', textToSend, undefined, attachmentRefs);
@@ -1409,9 +1392,10 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         attachments: [],
       };
 
-      setMessages((prev) => [...prev, assistantDisplayMsg]);
-    } catch (err: any) {
+      if (revision === chatRevision.current) setMessages((prev) => [...prev, assistantDisplayMsg]);
+    } catch (err) {
       console.error('Error during AI chat execution:', err);
+      if (revision !== chatRevision.current) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -1452,7 +1436,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const inputArea = (
     <InputArea
       prompt={prompt}
-      loading={loading}
+      loading={loading || loadingMessages}
       pendingAttachments={pendingAttachments}
       attachmentError={attachmentError}
       selectedModelInfo={selectedModelInfo}
@@ -1482,14 +1466,15 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
   return (
     <div className="h-full w-full overflow-hidden flex flex-col flex-1 min-h-0 bg-background">
-      <SidebarProvider className="h-full w-full overflow-hidden">
-        <SkyeSidebar
-          chats={chats}
-          activeChatId={activeChatId}
-          onNewChat={handleNewChat}
-          onSelectChat={handleSelectChat}
-          onDeleteChat={handleDeleteChat}
-          onTogglePinChat={handleTogglePinChat}
+      <SidebarProvider className="relative h-full min-h-0 w-full overflow-hidden">
+        <AppSidebar
+          kind="chat"
+          items={chats}
+          activeId={activeChatId}
+          onNew={handleNewChat}
+          onSelect={handleSelectChat}
+          onDelete={handleDeleteChat}
+          onTogglePin={handleTogglePinChat}
         />
 
         <SidebarInset className="overflow-hidden flex flex-col h-full">
@@ -1526,7 +1511,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
             ) : (
               /* Active Chat View matching previous Chats UI */
               <div className="flex flex-col h-full relative">
-                {showLoadingBar && <LoadingBar />}
+                {loadingMessages && <LoadingBar />}
                 <div
                   ref={chatScrollContainerRef}
                   className="flex-1 overflow-y-auto scrollbar-thin px-5 sm:px-6 md:px-8 pt-4 sm:pt-8 md:pt-12 pb-14 sm:pb-20 scrollbar-gutter-stable"
@@ -1547,7 +1532,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
                           return (
                             <div
                               key={msg.id}
-                              ref={msg.id === scrollToMessageIdRef.current ? messageScrollTargetRef : undefined}
+                              data-message-id={msg.id}
                               className="flex flex-col gap-3"
                             >
                               <MessageItem msg={msg} />

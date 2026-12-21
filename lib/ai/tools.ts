@@ -1,3 +1,4 @@
+import { Type, type FunctionDeclaration } from '@google/genai';
 import { executeSalesMetricsQuery } from '@/sales/services/salesAnalyticsEngine';
 import type { QuerySalesMetricsArgs } from '@/sales/types/ai';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -29,14 +30,14 @@ const USER_OPTION_NOTE =
 // 1. Tool Declaration Definitions for Gemini Function Calling
 // ==============================================================================
 
-export const AI_TOOLS = [
+export const AI_TOOLS: FunctionDeclaration[] = [
   // --- Notes App Tools ---
   {
     name: 'ai_list_notes',
     description:
       'List all notes belonging to the current user. Returns note IDs, titles, whether they are pinned, and last updated dates. Use this whenever the user asks what notes they have, asks to see their notes, or to identify which note to read or edit.',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {},
     },
   },
@@ -45,14 +46,14 @@ export const AI_TOOLS = [
     description:
       'Read the full content and details of a specific note. Accepts either the note ID or a search keyword matching the note title.',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {
         note_id: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'The UUID of the note to read if known.',
         },
         search: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Keyword or title fragment to find and read the note.',
         },
       },
@@ -63,14 +64,14 @@ export const AI_TOOLS = [
     description:
       'Create a brand new note in the user\'s Notes app. ALWAYS use this tool when the user asks to save something as a note, create a note, write a note, or record information/summaries for later.',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {
         title: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Descriptive title for the note.',
         },
         content: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Full markdown content of the note.',
         },
       },
@@ -82,18 +83,18 @@ export const AI_TOOLS = [
     description:
       'Update the title and/or content of an existing note.',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {
         note_id: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'The UUID of the note to update.',
         },
         title: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Optional updated title.',
         },
         content: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Optional updated markdown content.',
         },
       },
@@ -107,21 +108,21 @@ export const AI_TOOLS = [
     description:
       'Execute deterministic aggregation queries directly against the PostgreSQL sales database. ALWAYS use this tool whenever the user asks for financial totals, revenue, profit, costs, order counts, averages, breakdowns by category/marketplace/customer/status, monthly/daily trends, rankings, or chart visualizations. NEVER guess numbers or calculate them mentally.',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {
         metrics: {
-          type: 'ARRAY',
+          type: Type.ARRAY,
           items: {
-            type: 'STRING',
+            type: Type.STRING,
             enum: ['revenue', 'cost', 'profit', 'units_sold', 'order_count', 'aov'],
           },
           description:
             'Target metrics to aggregate. Targets: revenue, cost, profit, units_sold, order_count, aov. Defaults to ["revenue"] if omitted.',
         },
         dimensions: {
-          type: 'ARRAY',
+          type: Type.ARRAY,
           items: {
-            type: 'STRING',
+            type: Type.STRING,
             enum: [
               'category',
               'marketplace',
@@ -137,60 +138,60 @@ export const AI_TOOLS = [
             'Group by dimensions: category, marketplace, order_status, payment_status, customer, item, date (YYYY-MM-DD), month (YYYY-MM). Leave empty for overall summary totals.',
         },
         filters: {
-          type: 'OBJECT',
+          type: Type.OBJECT,
           properties: {
             start_date: {
-              type: 'STRING',
+              type: Type.STRING,
               description: 'Filter sales on or after this date (YYYY-MM-DD format)',
             },
             end_date: {
-              type: 'STRING',
+              type: Type.STRING,
               description: 'Filter sales on or before this date (YYYY-MM-DD format)',
             },
             category: {
-              type: 'STRING',
+              type: Type.STRING,
               description: 'Category filter. Use one of the user\'s saved Category options (case-insensitive).',
             },
             categories: {
-              type: 'ARRAY',
-              items: { type: 'STRING' },
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
               description: 'Multiple categories to filter or compare',
             },
             marketplace: {
-              type: 'STRING',
+              type: Type.STRING,
               description: 'Store filter. Use one of the user\'s saved Store options (case-insensitive).',
             },
             marketplaces: {
-              type: 'ARRAY',
-              items: { type: 'STRING' },
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
               description: 'Multiple marketplaces to compare',
             },
             order_status: {
-              type: 'STRING',
+              type: Type.STRING,
               description: 'Order status filter. Use one of the user\'s saved Order Status options (case-insensitive).',
             },
             payment_status: {
-              type: 'STRING',
+              type: Type.STRING,
               description: 'Payment status filter. Use one of the user\'s saved Payment Status options (case-insensitive).',
             },
             customer: {
-              type: 'STRING',
+              type: Type.STRING,
               description: 'Customer name filter (case-insensitive substring)',
             },
           },
           description: 'Predicate filters to constrain the query dataset',
         },
         order_by: {
-          type: 'STRING',
+          type: Type.STRING,
           enum: ['metric_desc', 'metric_asc', 'dimension_asc', 'dimension_desc'],
           description: 'Sorting rule. Default: metric_desc.',
         },
         limit: {
-          type: 'NUMBER',
+          type: Type.NUMBER,
           description: 'Maximum rows to return (default: 10 for rankings, 50 for trends)',
         },
         chart_title: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Concise heading for the generated metrics table',
         },
       },
@@ -201,18 +202,18 @@ export const AI_TOOLS = [
     description:
       'Search individual sales order records by customer name, item name, marketplace, or order status. Returns the latest matching orders.',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {
         query: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Keyword to search across customer name, item name, or notes.',
         },
         marketplace: {
-          type: 'STRING',
+          type: Type.STRING,
           description: 'Optional filter by store (one of the user\'s saved Store options).',
         },
         limit: {
-          type: 'NUMBER',
+          type: Type.NUMBER,
           description: 'Number of orders to retrieve (default: 10, max: 25).',
         },
       },
@@ -223,19 +224,19 @@ export const AI_TOOLS = [
     description:
       'Record a new sales order into the Sales Dashboard database. The option fields (category, marketplace, payment_method, order_status, payment_status) are optional and left blank when the user did not specify them. A value must be one of the user\'s saved options; if it is not, nothing is recorded and the tool reports the valid choices so you can ask the user to pick one or to create the new option (ai_create_sales_option).',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {
-        item: { type: 'STRING', description: 'Name of the item sold.' },
-        quantity: { type: 'NUMBER', description: 'Quantity sold (default 1).' },
-        subtotal: { type: 'NUMBER', description: 'Total selling price.' },
-        cost: { type: 'NUMBER', description: 'Total item cost (default 0).' },
-        customer: { type: 'STRING', description: 'Customer name.' },
-        marketplace: { type: 'STRING', description: `Store. ${USER_OPTION_NOTE} Omit if not specified.` },
-        category: { type: 'STRING', description: `Category. ${USER_OPTION_NOTE} Omit if not specified.` },
-        payment_method: { type: 'STRING', description: `Payment method. ${USER_OPTION_NOTE} Omit if not specified.` },
-        order_status: { type: 'STRING', description: `Order status. ${USER_OPTION_NOTE} Omit if not specified.` },
-        payment_status: { type: 'STRING', description: `Payment status. ${USER_OPTION_NOTE} Omit if not specified.` },
-        notes: { type: 'STRING', description: 'Optional order notes.' },
+        item: { type: Type.STRING, description: 'Name of the item sold.' },
+        quantity: { type: Type.NUMBER, description: 'Quantity sold (default 1).' },
+        subtotal: { type: Type.NUMBER, description: 'Total selling price.' },
+        cost: { type: Type.NUMBER, description: 'Total item cost (default 0).' },
+        customer: { type: Type.STRING, description: 'Customer name.' },
+        marketplace: { type: Type.STRING, description: `Store. ${USER_OPTION_NOTE} Omit if not specified.` },
+        category: { type: Type.STRING, description: `Category. ${USER_OPTION_NOTE} Omit if not specified.` },
+        payment_method: { type: Type.STRING, description: `Payment method. ${USER_OPTION_NOTE} Omit if not specified.` },
+        order_status: { type: Type.STRING, description: `Order status. ${USER_OPTION_NOTE} Omit if not specified.` },
+        payment_status: { type: Type.STRING, description: `Payment status. ${USER_OPTION_NOTE} Omit if not specified.` },
+        notes: { type: Type.STRING, description: 'Optional order notes.' },
       },
       required: ['item', 'subtotal'],
     },
@@ -245,19 +246,19 @@ export const AI_TOOLS = [
     description:
       'Create a new option for one of the Sales Dashboard option columns (Category, Store, Order Status, Payment Status, Payment Method). Only call this when the user has explicitly asked for the option to be created or has confirmed they want it. Options are the user\'s own, so never create them speculatively.',
     parameters: {
-      type: 'OBJECT',
+      type: Type.OBJECT,
       properties: {
         type: {
-          type: 'STRING',
+          type: Type.STRING,
           enum: [...OPTION_TYPES],
           description: 'Which option column: category, marketplace (Store), order_status, payment_status, or payment_method.',
         },
         name: {
-          type: 'STRING',
+          type: Type.STRING,
           description: `The option text (max ${MAX_OPTION_NAME_LENGTH} characters).`,
         },
         color: {
-          type: 'STRING',
+          type: Type.STRING,
           enum: [...OPTION_COLOR_NAMES],
           description: 'Optional color for the option tag. Omit to use the default color; the user can change it later.',
         },
@@ -654,8 +655,8 @@ export async function executeAiTool(
       default:
         return { toolName, output: { error: `Unrecognized AI tool: ${toolName}` } };
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error(`[AI Tools] Error executing ${toolName}:`, err);
-    return { toolName, output: { error: err?.message || 'Tool execution encountered an unexpected error.' } };
+    return { toolName, output: { error: err instanceof Error && err.message ? err.message : 'Tool execution encountered an unexpected error.' } };
   }
 }

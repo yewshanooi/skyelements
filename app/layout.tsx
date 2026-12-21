@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppLayoutShell } from "@/components/app-layout-shell";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import Script from "next/script";
 import { DEFAULT_SCRIPT_ID, SCRIPT_URL } from "@marsidev/react-turnstile";
 
@@ -58,9 +59,11 @@ export default async function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            <AppLayoutShell initialUser={initialUser}>
-              {children}
-            </AppLayoutShell>
+            <TooltipProvider>
+              <AppLayoutShell initialUser={initialUser}>
+                {children}
+              </AppLayoutShell>
+            </TooltipProvider>
         </ThemeProvider>
         <Script
           id={DEFAULT_SCRIPT_ID}

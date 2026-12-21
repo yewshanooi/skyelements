@@ -13,11 +13,11 @@ import {
 import type { SaleItem } from '@/sales/types';
 import { formatIsoDate, parseDateString, formatDateDisplay } from '@/sales/lib/dateUtils';
 import { NotionFilterBar } from '@/sales/filters/NotionFilterBar';
-import { filterSales, DEFAULT_EMPTY_FILTERS, hasActiveFilters, type FilterState } from '@/sales/lib/filterUtils';
+import { sortSales, DEFAULT_EMPTY_FILTERS, hasActiveFilters, type FilterState } from '@/sales/lib/filterUtils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface TimelineViewProps {
-  sales: SaleItem[];
+  filteredSales: SaleItem[];
   filters: FilterState;
   onFiltersChange: (filters: FilterState) => void;
   currentYear: number;
@@ -46,7 +46,7 @@ function normalizeDate(raw?: string): string {
 }
 
 export const TimelineView: FC<TimelineViewProps> = ({
-  sales,
+  filteredSales,
   filters,
   onFiltersChange,
   currentYear,
@@ -264,20 +264,10 @@ export const TimelineView: FC<TimelineViewProps> = ({
     }
   };
 
-  // Filter and sort sales for the timeline efficiently
-  const relevantSales = useMemo(() => {
-    const filtered = filterSales(sales, filters).filter((s) => Boolean(s.date));
-
-    if (filtered.length <= 1) return filtered;
-
-    const mapped = filtered.map((sale) => {
-      const time = sale.date ? new Date(sale.date).getTime() : 0;
-      return { sale, time: isNaN(time) ? 0 : time };
-    });
-
-    mapped.sort((a, b) => b.time - a.time);
-    return mapped.map((m) => m.sale);
-  }, [sales, filters]);
+  const relevantSales = useMemo(
+    () => sortSales(filteredSales.filter(sale => Boolean(sale.date)), 'date', 'desc'),
+    [filteredSales]
+  );
 
   // Include sales from adjacent-month columns for timeline context.
   const timelineSales = useMemo(() => {

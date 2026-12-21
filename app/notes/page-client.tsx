@@ -1,11 +1,11 @@
 'use client';
 
+import { setItemPinned, sortByPinned } from "@/lib/utils";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { NotebookPen } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { NoteClient } from "./note-client";
-import { listNotes, deleteNote, deleteAllNotes, createNote, togglePinNote, type Note } from "./note-actions";
-import type { UserProfile } from "@/lib/profile";
+import { listNotes, deleteNote, createNote, togglePinNote, type Note, type NoteSummary } from "./note-actions";
 import { Button } from "@/components/ui/button";
 import {
   Breadcrumb,
@@ -19,33 +19,19 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function sortByPinned<T extends { is_pinned: boolean; updated_at: string }>(items: T[]): T[] {
-  return [...items].sort((a, b) => {
-    if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-    return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
-  });
-}
-
 interface PageClientProps {
-  user: UserProfile;
-  signout?: () => Promise<void>;
-  initialNotes?: Note[];
+  initialNotes?: NoteSummary[];
   initialActiveNote?: Note | null;
 }
 
-export function PageClient({ user, signout, initialNotes, initialActiveNote }: PageClientProps) {
-  const [profile, setProfile] = useState(user);
-  const [notes, setNotes] = useState<Note[]>(initialNotes ?? []);
-  const [activeNoteId, setActiveNoteId] = useState<string | null>(
-    initialNotes && initialNotes.length > 0 ? initialNotes[0].id : null
-  );
-  const [noteTitle, setNoteTitle] = useState(
-    initialNotes && initialNotes.length > 0 ? (initialNotes[0].title || "New note") : "Notes"
-  );
+export function PageClient({ initialNotes, initialActiveNote }: PageClientProps) {
+  const [notes, setNotes] = useState<NoteSummary[]>(initialNotes ?? []);
+  const [selectedId, setSelectedId] = useState<string | null>(initialNotes?.[0]?.id ?? null);
+  const activeNote = notes.find(note => note.id === selectedId) ?? notes[0];
+  // Keep the fallback selected even if pinning later reorders the list.
+  if (activeNote && activeNote.id !== selectedId) setSelectedId(activeNote.id);
+  const activeNoteId = activeNote?.id ?? null;
+  const noteTitle = activeNote ? activeNote.title || "New note" : "Notes";
   const [isLoading, setIsLoading] = useState(initialNotes === undefined);
   const [initialNote, setInitialNote] = useState<Note | null>(initialActiveNote ?? null);
 
@@ -58,16 +44,9 @@ export function PageClient({ user, signout, initialNotes, initialActiveNote }: P
     initialLoadStartedRef.current = true;
 
     listNotes()
-      .then(async (loadedNotes) => {
-        if (loadedNotes.length > 0) {
-          setNotes(loadedNotes);
-          setActiveNoteId(loadedNotes[0].id);
-          setNoteTitle(loadedNotes[0].title || "New note");
-        } else {
-          setNotes([]);
-          setActiveNoteId(null);
-          setNoteTitle("Notes");
-        }
+      .then((loadedNotes) => {
+        setNotes(loadedNotes);
+        setSelectedId(loadedNotes[0]?.id ?? null);
       })
       .catch(console.error)
       .finally(() => {
@@ -75,42 +54,20 @@ export function PageClient({ user, signout, initialNotes, initialActiveNote }: P
       });
   }, [initialNotes]);
 
-  // Sync if initialNotes prop changes (e.g. navigation)
-  useEffect(() => {
-    if (initialNotes !== undefined) {
+  const [previousNotes, setPreviousNotes] = useState(initialNotes);
+  if (previousNotes !== initialNotes) {
+    setPreviousNotes(initialNotes);
+    if (initialNotes) {
       setNotes(initialNotes);
-      if (initialNotes.length > 0) {
-        setActiveNoteId(prev => (prev && initialNotes.some(n => n.id === prev) ? prev : initialNotes[0].id));
-        setNoteTitle(prev => {
-          if (prev && prev !== "Notes") return prev;
-          return initialNotes[0].title || "New note";
-        });
-      } else {
-        setActiveNoteId(null);
-        setNoteTitle("Notes");
-      }
       setIsLoading(false);
     }
-  }, [initialNotes]);
-
-  // Sync profile when updated from mini app header settings
-  useEffect(() => {
-    const handleProfileSync = (e: Event) => {
-      const customEvent = e as CustomEvent<UserProfile>;
-      if (customEvent.detail) {
-        setProfile(customEvent.detail);
-      }
-    };
-    window.addEventListener("skyelements:profile-updated", handleProfileSync);
-    return () => window.removeEventListener("skyelements:profile-updated", handleProfileSync);
-  }, []);
+  }
 
   // Listen for notes cleared event from settings dialog
   useEffect(() => {
     const handleNotesCleared = () => {
       setNotes([]);
-      setActiveNoteId(null);
-      setNoteTitle("Notes");
+      setSelectedId(null);
       setInitialNote(null);
     };
     window.addEventListener("skyelements:notes-cleared", handleNotesCleared);
@@ -121,15 +78,10 @@ export function PageClient({ user, signout, initialNotes, initialActiveNote }: P
 
   const handleNewNote = useCallback(async () => {
     try {
-      setInitialNote(null);
       const note = await createNote();
-      const now = new Date().toISOString();
-      setNotes(prev => sortByPinned([
-        { id: note.id, title: note.title, content: '', user_id: '', is_pinned: false, created_at: now, updated_at: now } as Note,
-        ...prev,
-      ]));
-      setActiveNoteId(note.id);
-      setNoteTitle(note.title || 'New note');
+      setInitialNote(note);
+      setNotes(prev => sortByPinned([note, ...prev]));
+      setSelectedId(note.id);
     } catch (error) {
       console.error('Failed to create note:', error);
     }
@@ -137,83 +89,49 @@ export function PageClient({ user, signout, initialNotes, initialActiveNote }: P
 
   const handleSelectNote = useCallback((noteId: string) => {
     setInitialNote(null);
-    setActiveNoteId(noteId);
-    setNotes(prev => {
-      const note = prev.find(n => n.id === noteId);
-      setNoteTitle(note?.title || "New note");
-      return prev;
-    });
+    setSelectedId(noteId);
   }, []);
 
   const handleNoteActivity = useCallback((noteId: string, title: string) => {
     setNotes(prev => sortByPinned(
       prev.map(n => n.id === noteId ? { ...n, title, updated_at: new Date().toISOString() } : n)
     ));
-    setNoteTitle(title || 'New note');
   }, []);
 
   const handleTogglePinNote = useCallback(async (noteId: string, currentPinStatus: boolean) => {
     const newPinStatus = !currentPinStatus;
     // Optimistic update — flip pin state immediately without touching updated_at
-    setNotes(prev => sortByPinned(prev.map(n => n.id === noteId ? { ...n, is_pinned: newPinStatus } : n)));
+    setNotes(prev => setItemPinned(prev, noteId, newPinStatus));
     try {
       await togglePinNote(noteId, newPinStatus);
     } catch (error) {
       console.error('Failed to toggle pin on note:', error);
       // Roll back on failure
-      setNotes(prev => sortByPinned(prev.map(n => n.id === noteId ? { ...n, is_pinned: currentPinStatus } : n)));
+      setNotes(prev => setItemPinned(prev, noteId, currentPinStatus));
     }
   }, []);
 
   const handleDeleteNote = useCallback(async (noteId: string) => {
     try {
-      setInitialNote(null);
       await deleteNote(noteId);
-      const remaining = notes.filter(n => n.id !== noteId);
-      if (remaining.length > 0) {
-        setNotes(remaining);
-        if (activeNoteId === noteId) {
-          setActiveNoteId(remaining[0].id);
-          setNoteTitle(remaining[0].title || "New note");
-        }
-      } else {
-        // Last note was deleted; show empty state
-        setNotes([]);
-        setActiveNoteId(null);
-        setNoteTitle("Notes");
-      }
+      setInitialNote(note => note?.id === noteId ? null : note);
+      setNotes(previous => previous.filter(note => note.id !== noteId));
     } catch (error) {
       console.error('Failed to delete note:', error);
-    }
-  }, [activeNoteId, notes]);
-
-  const handleDeleteAllNotes = useCallback(async () => {
-    try {
-      setInitialNote(null);
-      await deleteAllNotes();
-      // Show empty state
-      setNotes([]);
-      setActiveNoteId(null);
-      setNoteTitle("Notes");
-    } catch (error) {
-      console.error('Failed to delete all notes:', error);
     }
   }, []);
 
   return (
     <div className="h-full w-full overflow-hidden flex flex-col flex-1 min-h-0">
-      <SidebarProvider className="h-full w-full overflow-hidden">
+      <SidebarProvider className="relative h-full min-h-0 w-full overflow-hidden">
         <AppSidebar
-          user={profile}
-          onProfileUpdated={setProfile}
-          signout={signout}
-          notes={notes}
-          activeNoteId={activeNoteId}
-          onSelectNote={handleSelectNote}
-          onDeleteNote={handleDeleteNote}
-          onNewNote={handleNewNote}
-          onTogglePinNote={handleTogglePinNote}
-          onDeleteAllNotes={handleDeleteAllNotes}
+          kind="note"
+          items={notes}
+          activeId={activeNoteId}
+          onSelect={handleSelectNote}
+          onDelete={handleDeleteNote}
+          onNew={handleNewNote}
+          onTogglePin={handleTogglePinNote}
         />
         <SidebarInset className="overflow-hidden">
           <header className="flex h-12 shrink-0 items-center gap-2 bg-background">

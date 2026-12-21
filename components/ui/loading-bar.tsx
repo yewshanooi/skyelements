@@ -1,4 +1,15 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
 export function LoadingBar() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 250);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
   return (
     <>
       <style>{`

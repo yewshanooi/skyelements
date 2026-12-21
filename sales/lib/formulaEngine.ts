@@ -512,10 +512,8 @@ class ExpressionParser {
         this.next();
         const right = this.parseRelational();
         if (t.value === '==' || t.value === '===') {
-          // eslint-disable-next-line eqeqeq
           left = left == right;
         } else {
-          // eslint-disable-next-line eqeqeq
           left = left != right;
         }
       } else {
@@ -535,13 +533,13 @@ class ExpressionParser {
       ) {
         this.next();
         const right = this.parseAdditive();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         if (t.value === '<') left = (left as any) < (right as any);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         else if (t.value === '<=') left = (left as any) <= (right as any);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         else if (t.value === '>') left = (left as any) > (right as any);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         else if (t.value === '>=') left = (left as any) >= (right as any);
       } else {
         break;
@@ -777,4 +775,13 @@ export function evaluateSalesFormula(
   const subtotal = Number(item?.subtotal ?? 0);
   const cost = Number(item?.cost ?? 0);
   return Number((subtotal - cost).toFixed(2));
+}
+
+/** Keep the generated subtotal-minus-cost column as the input to # Sales. */
+export function applySalesFormula(rows: SaleItem[], formula: string): SaleItem[] {
+  if (isDefaultFormula(formula)) return rows;
+  return rows.map(row => {
+    const sales = evaluateSalesFormula(formula, row);
+    return sales === row.sales ? row : { ...row, sales };
+  });
 }

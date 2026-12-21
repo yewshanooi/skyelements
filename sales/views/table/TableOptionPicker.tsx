@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { useTablePopover } from './useTablePopover';
+import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { FC } from 'react';
 import {
@@ -41,100 +42,7 @@ export const TableOptionPicker: FC<TableOptionPickerProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const isRenamingRef = useRef(false);
 
-  const anchorRef = useRef<HTMLSpanElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  const [coords, setCoords] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    placement: 'bottom' | 'top';
-  } | null>(null);
-
-  const computePosition = () => {
-    const anchor = anchorRef.current?.parentElement || anchorRef.current;
-    if (!anchor) return;
-    const parentRect = anchor.getBoundingClientRect();
-    if (parentRect.width === 0 && parentRect.height === 0) return;
-
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const popoverWidth = popoverRef.current?.offsetWidth || 256;
-    const popoverHeight = popoverRef.current?.offsetHeight || 280;
-
-    const spaceBelow = viewportHeight - parentRect.bottom;
-    const spaceAbove = parentRect.top;
-
-    let placement: 'bottom' | 'top' = 'bottom';
-    if (spaceBelow < Math.min(popoverHeight, 260) && (spaceAbove > spaceBelow || spaceAbove > 180)) {
-      placement = 'top';
-    }
-
-    let left = parentRect.left;
-    if (left + popoverWidth > viewportWidth - 12) {
-      left = parentRect.right - popoverWidth;
-    }
-    left = Math.max(12, Math.min(left, viewportWidth - popoverWidth - 12));
-
-    if (placement === 'top') {
-      setCoords({
-        bottom: viewportHeight - parentRect.top + 4,
-        left,
-        placement: 'top',
-      });
-    } else {
-      setCoords({
-        top: parentRect.bottom + 4,
-        left,
-        placement: 'bottom',
-      });
-    }
-  };
-
-  useLayoutEffect(() => {
-    computePosition();
-  }, [editingOption, search]);
-
-  useEffect(() => {
-    computePosition();
-    const handleScrollOrResize = () => {
-      computePosition();
-    };
-
-    window.addEventListener('resize', handleScrollOrResize);
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    return () => {
-      window.removeEventListener('resize', handleScrollOrResize);
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (popoverRef.current && popoverRef.current.contains(target)) {
-        return;
-      }
-      const anchor = anchorRef.current?.parentElement;
-      if (anchor && anchor.contains(target)) {
-        return;
-      }
-      onClose();
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside, true);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside, true);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose]);
+  const { anchorRef, popoverRef, style } = useTablePopover('option', onClose);
 
   const filteredOptions = options
     .map((o) => o.name)
@@ -203,19 +111,12 @@ export const TableOptionPicker: FC<TableOptionPickerProps> = ({
   return (
     <>
       <span ref={anchorRef} className="contents pointer-events-none" />
-      {coords &&
+      {style &&
         createPortal(
           <div
             ref={popoverRef}
             onClick={(e) => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              ...(coords.placement === 'top'
-                ? { bottom: `${coords.bottom}px` }
-                : { top: `${coords.top}px` }),
-              left: `${coords.left}px`,
-              zIndex: 99999,
-            }}
+            style={style}
             className="w-64 max-w-[calc(100vw-24px)] p-2.5 bg-white dark:bg-[#202020] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-2xl space-y-2.5 animate-in fade-in-50 zoom-in-95 duration-100 text-xs select-none"
           >
       {editingOption ? (
@@ -246,6 +147,7 @@ export const TableOptionPicker: FC<TableOptionPickerProps> = ({
                 handleSaveRename();
               }
               if (e.key === 'Escape') {
+                e.preventDefault();
                 setEditingOption(null);
               }
             }}
@@ -411,7 +313,7 @@ export const TableOptionPicker: FC<TableOptionPickerProps> = ({
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">
-                  Create <strong>"{search.trim()}"</strong>
+                  Create <strong>&quot;{search.trim()}&quot;</strong>
                 </span>
               </button>
             )}

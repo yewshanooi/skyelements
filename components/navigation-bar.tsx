@@ -3,7 +3,6 @@
 import * as React from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { usePathname } from "next/navigation"
 import { ExternalLink, Menu, X } from "lucide-react"
 import {
   NavigationMenu,
@@ -31,22 +30,13 @@ import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { UserNav } from "@/components/user-nav";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { useAuthModal } from "@/components/auth/AuthModalContext";
-import type { UserProfile } from "@/lib/profile";
 
-interface NavigationBarProps {
-  forceShow?: boolean;
-  user?: UserProfile | null;
-}
-
-export function NavigationBar({ forceShow = false, user: initialUser }: NavigationBarProps = {}) {
-  const { user: contextUser, signOut } = useAuthModal()
-  const currentUser = initialUser !== undefined ? initialUser : contextUser
+export function NavigationBar() {
+  const { user: currentUser, signOut } = useAuthModal()
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
-  const pathname = usePathname()
 
   useBodyScrollLock(mobileMenuOpen)
-
 
   React.useEffect(() => {
     const handleResize = () => {
@@ -58,19 +48,6 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
     window.addEventListener("resize", handleResize)
     return () => window.removeEventListener("resize", handleResize)
   }, [])
-
-  // Hide navigation bar on mini-apps routes (unless forceShow is explicitly true)
-  if (
-    !forceShow &&
-    (pathname === "/notes" ||
-      pathname?.startsWith("/notes/") ||
-      pathname === "/sales" ||
-      pathname?.startsWith("/sales/") ||
-      pathname === "/skye" ||
-      pathname?.startsWith("/skye/"))
-  ) {
-    return null
-  }
 
   return (
     <>
@@ -202,7 +179,6 @@ export function NavigationBar({ forceShow = false, user: initialUser }: Navigati
             <SheetContent 
               side="top" 
               showCloseButton={false}
-              hideOverlay
               className="fixed inset-x-0 top-32 bottom-0 z-30 m-0 flex h-auto w-screen max-w-none flex-col rounded-none border-none bg-background p-0 pb-8 pt-4 duration-200 ease-in-out data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
             >
               <SheetTitle className="sr-only">Navigation Menu</SheetTitle>

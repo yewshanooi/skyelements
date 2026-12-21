@@ -53,6 +53,8 @@
 }
 
 :root {
+  /* Portaled controls must clear dialogs (70) and alert dialogs (80). */
+  --z-menu: 90;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);

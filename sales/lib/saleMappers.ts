@@ -45,7 +45,7 @@ export function extractStoragePath(filePathOrUrl?: string | null, bucket = 'invo
 /**
  * Maps a Supabase DB row to the frontend SaleItem model
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export function mapRowToSaleItem(row: any): SaleItem {
   const subtotal = Number(row.subtotal) || 0;
   const cost = Number(row.cost) || 0;

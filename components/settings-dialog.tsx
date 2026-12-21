@@ -61,16 +61,17 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile"
 import { createClient } from "@/lib/supabase/client"
 import { deleteAccount, updateProfile } from "@/lib/actions/profile"
-import type { UserProfile } from "@/lib/profile"
+import { MAX_DISPLAY_NAME_LENGTH, type UserProfile } from "@/lib/profile"
 import { signout as authSignout } from "@/lib/actions/auth"
 import { deleteAllAiChats as apiDeleteAllChats, getAiDailyUsage as apiGetAiDailyUsage } from "@/lib/ai/actions"
 import { deleteAllNotes as apiDeleteAllNotes } from "@/app/notes/note-actions"
 import {
   AI_DAILY_REQUEST_LIMITS,
+  getNextPacificMidnight,
   AI_USAGE_UPDATED_EVENT,
   type AiDailyUsage,
   type AiModelId,
-} from "@/lib/ai/limits"
+} from "@/lib/ai/models"
 
 interface SettingsDialogProps {
   open: boolean
@@ -149,37 +150,6 @@ async function deletePreviousAvatar(
   }
 }
 
-const PACIFIC_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Los_Angeles",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-})
-
-function getPacificDateKey(date: Date): string {
-  const parts = PACIFIC_DATE_FORMATTER.formatToParts(date)
-  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? ""
-  return `${part("year")}-${part("month")}-${part("day")}`
-}
-
-function getNextPacificMidnight(from: Date): number {
-  const today = getPacificDateKey(from)
-  let lower = from.getTime()
-  let upper = lower + 36 * 60 * 60 * 1000
-
-  while (getPacificDateKey(new Date(upper)) === today) {
-    upper += 12 * 60 * 60 * 1000
-  }
-
-  while (upper - lower > 1) {
-    const middle = Math.floor((lower + upper) / 2)
-    if (getPacificDateKey(new Date(middle)) === today) lower = middle
-    else upper = middle
-  }
-
-  return upper
-}
-
 function formatResetCountdown(resetAt: number, now: number): string {
   const totalMinutes = Math.max(0, Math.ceil((resetAt - now) / 60_000))
   const hours = Math.floor(totalMinutes / 60)
@@ -187,6 +157,10 @@ function formatResetCountdown(resetAt: number, now: number): string {
   const hourLabel = hours === 1 ? "hour" : "hours"
   const minuteLabel = minutes === 1 ? "minute" : "minutes"
   return `Limit resets in ${hours} ${hourLabel} ${minutes} ${minuteLabel}.`
+}
+
+function profileFields({ displayName, avatarUrl, systemInstruction }: UserProfile) {
+  return { displayName, avatarUrl, systemInstruction }
 }
 
 export function SettingsDialog({
@@ -205,22 +179,14 @@ export function SettingsDialog({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Profile form and saved state
-  const [form, setForm] = useState({
-    displayName: user.displayName,
-    avatarUrl: user.avatarUrl,
-    systemInstruction: user.systemInstruction,
-  })
+  const [form, setForm] = useState(() => profileFields(user))
   const [saved, setSaved] = useState(form)
   const [previousUser, setPreviousUser] = useState(user)
 
   // Reset drafts before rendering a newly received profile.
   if (previousUser !== user) {
     setPreviousUser(user)
-    const next = {
-      displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
-      systemInstruction: user.systemInstruction,
-    }
+    const next = profileFields(user)
     setForm(next)
     setSaved(next)
   }
@@ -245,15 +211,11 @@ export function SettingsDialog({
   const [signingOut, setSigningOut] = useState(false)
   const [accountError, setAccountError] = useState<string | null>(null)
 
-  const syncProfile = (updated: UserProfile, notify = false) => {
-    const next = {
-      displayName: updated.displayName,
-      avatarUrl: updated.avatarUrl,
-      systemInstruction: updated.systemInstruction,
-    }
+  const syncProfile = (updated: UserProfile) => {
+    const next = profileFields(updated)
     setForm(next)
     setSaved(next)
-    if (notify) onProfileUpdated?.(updated)
+    onProfileUpdated?.(updated)
   }
 
   useEffect(() => {
@@ -334,7 +296,7 @@ export function SettingsDialog({
 
       await deletePreviousAvatar(supabase, saved.avatarUrl, user.id, uploadedAvatarPath)
 
-      syncProfile(updatedProfile, true)
+      syncProfile(updatedProfile)
       setCropDialogOpen(false)
       setCropImageSrc(null)
       setProfileError(null)
@@ -361,7 +323,7 @@ export function SettingsDialog({
       const supabase = createClient()
       await deletePreviousAvatar(supabase, saved.avatarUrl, user.id)
 
-      syncProfile(updatedProfile, true)
+      syncProfile(updatedProfile)
       setCropDialogOpen(false)
       setCropImageSrc(null)
     } catch (error) {
@@ -378,7 +340,7 @@ export function SettingsDialog({
 
     try {
       const updatedProfile = await updateProfile(form)
-      syncProfile(updatedProfile, true)
+      syncProfile(updatedProfile)
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : "Failed to save your profile.")
     } finally {
@@ -556,7 +518,7 @@ export function SettingsDialog({
                     aria-label="Name"
                     className="min-w-0 flex-1 text-sm"
                     value={form.displayName}
-                    maxLength={80}
+                    maxLength={MAX_DISPLAY_NAME_LENGTH}
                     placeholder="What should we call you?"
                     onChange={(e) => {
                       setForm((prev) => ({ ...prev, displayName: e.target.value }))

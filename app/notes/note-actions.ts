@@ -20,6 +20,8 @@ export type Note = {
 // Notes CRUD
 // ---------------------------------------------------------------------------
 
+export type NoteSummary = Pick<Note, 'id' | 'title' | 'updated_at' | 'is_pinned'>;
+
 /** Create a new note and return it */
 export async function createNote(): Promise<Note> {
   const { supabase, user } = await getAuthenticatedClient();
@@ -39,7 +41,7 @@ export async function createNote(): Promise<Note> {
 }
 
 /** List all notes for the current user, newest first */
-export async function listNotes(): Promise<Note[]> {
+export async function listNotes(): Promise<NoteSummary[]> {
   const { supabase, user } = await getAuthenticatedClient();
 
   const { data, error } = await supabase
@@ -54,7 +56,7 @@ export async function listNotes(): Promise<Note[]> {
     throw new Error('Failed to load notes.');
   }
   
-  return (data ?? []) as Note[];
+  return data ?? [];
 }
 
 /** Get a single note by ID */

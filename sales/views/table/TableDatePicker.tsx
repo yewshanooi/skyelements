@@ -1,18 +1,18 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import { CalendarHeader } from '@/sales/filters/CalendarHeader';
+import { useCalendar } from '@/sales/hooks/useCalendar';
+import { useTablePopover } from './useTablePopover';
+import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { FC, ChangeEvent, KeyboardEvent } from 'react';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, X } from 'lucide-react';
+import { Calendar as CalendarIcon, X } from 'lucide-react';
 import {
   parseDateString,
   formatDateDisplay,
-  formatDateInput,
+  readDateInput,
   formatIsoDate,
   skipDateSeparatorOnDelete,
-  generateCalendarGrid,
-  MONTH_NAMES_SHORT as MONTH_NAMES,
-  DAYS_OF_WEEK,
 } from '@/sales/lib/dateUtils';
 
 interface TableDatePickerProps {
@@ -26,36 +26,14 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
   onSelectDate,
   onClose,
 }) => {
-  const anchorRef = useRef<HTMLSpanElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const { anchorRef, popoverRef, style } = useTablePopover('date', onClose);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [inputValue, setInputValue] = useState<string>(() => formatDateDisplay(currentDate));
   const [selectedDate, setSelectedDate] = useState<string>(currentDate || '');
 
-  const initialDate = useMemo(() => {
-    if (currentDate) {
-      const parsed = new Date(currentDate);
-      if (!isNaN(parsed.getTime())) return parsed;
-    }
-    return new Date();
-  }, [currentDate]);
-
-  const [navYear, setNavYear] = useState<number>(initialDate.getFullYear());
-  const [navMonth, setNavMonth] = useState<number>(initialDate.getMonth());
-
-  const navigateToDate = (dateStr: string) => {
-    const [year, month] = dateStr.split('-').map(Number);
-    setNavYear(year);
-    setNavMonth(month - 1);
-  };
-
-  const [coords, setCoords] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    placement: 'bottom' | 'top';
-  } | null>(null);
+  const calendar = useCalendar(currentDate);
+  const { gridCells, navigateToDate } = calendar;
 
   // Sync state if currentDate prop updates
   const [prevCurrentDate, setPrevCurrentDate] = useState(currentDate);
@@ -63,145 +41,12 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
     setPrevCurrentDate(currentDate);
     setSelectedDate(currentDate || '');
     setInputValue(formatDateDisplay(currentDate));
-    if (currentDate) {
-      const parts = currentDate.split('-');
-      if (parts.length === 3) {
-        const y = parseInt(parts[0], 10);
-        const m = parseInt(parts[1], 10);
-        if (!isNaN(y) && !isNaN(m) && m >= 1 && m <= 12) {
-          setNavYear(y);
-          setNavMonth(m - 1);
-        }
-      }
-    }
+    if (currentDate) navigateToDate(currentDate);
   }
 
-  const computePosition = () => {
-    const anchor = anchorRef.current?.parentElement || anchorRef.current;
-    if (!anchor) return;
-    const parentRect = anchor.getBoundingClientRect();
-    if (parentRect.width === 0 && parentRect.height === 0) return;
-
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const popoverWidth = popoverRef.current?.offsetWidth || 285;
-    const popoverHeight = popoverRef.current?.offsetHeight || 340;
-
-    const spaceBelow = viewportHeight - parentRect.bottom;
-    const spaceAbove = parentRect.top;
-
-    let placement: 'bottom' | 'top' = 'bottom';
-    if (spaceBelow < Math.min(popoverHeight, 330) && (spaceAbove > spaceBelow || spaceAbove > 200)) {
-      placement = 'top';
-    }
-
-    let left = parentRect.left;
-    if (left + popoverWidth > viewportWidth - 12) {
-      left = parentRect.right - popoverWidth;
-    }
-    left = Math.max(12, Math.min(left, viewportWidth - popoverWidth - 12));
-
-    if (placement === 'top') {
-      setCoords({
-        bottom: viewportHeight - parentRect.top + 4,
-        left,
-        placement: 'top',
-      });
-    } else {
-      setCoords({
-        top: parentRect.bottom + 4,
-        left,
-        placement: 'bottom',
-      });
-    }
-  };
-
-  useLayoutEffect(() => {
-    computePosition();
-  }, [navMonth, navYear]);
-
-  useEffect(() => {
-    computePosition();
-    const handleScrollOrResize = () => {
-      computePosition();
-    };
-
-    window.addEventListener('resize', handleScrollOrResize);
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    return () => {
-      window.removeEventListener('resize', handleScrollOrResize);
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (popoverRef.current && popoverRef.current.contains(target)) {
-        return;
-      }
-      const anchor = anchorRef.current?.parentElement;
-      if (anchor && anchor.contains(target)) {
-        return;
-      }
-      onClose();
-    };
-
-    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside, true);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside, true);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose]);
-
-  const handlePrevMonth = () => {
-    if (navMonth === 0) {
-      setNavMonth(11);
-      setNavYear((y) => y - 1);
-    } else {
-      setNavMonth((m) => m - 1);
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (navMonth === 11) {
-      setNavMonth(0);
-      setNavYear((y) => y + 1);
-    } else {
-      setNavMonth((m) => m + 1);
-    }
-  };
-
-  const handleJumpToday = () => {
-    const now = new Date();
-    const todayStr = formatIsoDate(now);
-    setNavYear(now.getFullYear());
-    setNavMonth(now.getMonth());
-    setSelectedDate(todayStr);
-    setInputValue(formatDateDisplay(todayStr));
-    onSelectDate(todayStr);
-    onClose();
-  };
-
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.currentTarget.value;
-    const { value: text, cursorPosition } = formatDateInput(
-      raw,
-      e.currentTarget.selectionStart ?? raw.length
-    );
+    const text = readDateInput(e.currentTarget);
     setInputValue(text);
-    if (text !== raw) {
-      requestAnimationFrame(() => {
-        inputRef.current?.setSelectionRange(cursorPosition, cursorPosition);
-      });
-    }
 
     if (!text.trim()) {
       setSelectedDate('');
@@ -230,9 +75,6 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
         onSelectDate(parsed);
         onClose();
       }
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
     }
   };
 
@@ -246,7 +88,7 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
       if (parsed) {
         setInputValue(formatDateDisplay(parsed));
         setSelectedDate(parsed);
-        onSelectDate(parsed);
+        if (parsed !== currentDate) onSelectDate(parsed);
       } else {
         // Revert to valid selectedDate if user left invalid text
         setInputValue(formatDateDisplay(selectedDate));
@@ -261,24 +103,15 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
     onClose();
   };
 
-  const gridCells = useMemo(() => generateCalendarGrid(navYear, navMonth), [navYear, navMonth]);
-
   return (
     <>
       <span ref={anchorRef} className="contents pointer-events-none" />
-      {coords &&
+      {style &&
         createPortal(
           <div
             ref={popoverRef}
             onClick={(e) => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              ...(coords.placement === 'top'
-                ? { bottom: `${coords.bottom}px` }
-                : { top: `${coords.top}px` }),
-              left: `${coords.left}px`,
-              zIndex: 99999,
-            }}
+            style={style}
             className="w-[270px] sm:w-[285px] max-w-[calc(100vw-24px)] p-3 bg-white dark:bg-[#202020] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-xl space-y-3 animate-in fade-in-50 zoom-in-95 duration-100 text-xs select-none"
           >
             {/* Top Input displaying formatted date & manual typing */}
@@ -303,6 +136,7 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
                     inputRef.current?.focus();
                   }}
                   className="p-0.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 rounded cursor-pointer transition-colors"
+                  onMouseDown={event => event.preventDefault()}
                   title="Clear input"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -310,47 +144,12 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
               )}
             </div>
 
-            {/* Month & Year Header + "Today" Jump + < > */}
-            <div className="flex items-center justify-between pt-0.5 px-0.5">
-              <span className="font-bold text-xs text-neutral-900 dark:text-neutral-100">
-                {MONTH_NAMES[navMonth]} {navYear}
-              </span>
-              <div className="flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
-                <button
-                  type="button"
-                  onClick={handleJumpToday}
-                  className="text-[11px] font-medium hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors cursor-pointer px-1 py-0.5 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePrevMonth}
-                  className="p-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                  title="Previous month"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextMonth}
-                  className="p-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                  title="Next month"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
             {/* Calendar Grid */}
             <div className="space-y-1">
-              <div className="grid grid-cols-7 text-center text-[10px] font-medium text-neutral-400 dark:text-neutral-500">
-                {DAYS_OF_WEEK.map((day) => (
-                  <span key={day} className="py-0.5">
-                    {day}
-                  </span>
-                ))}
-              </div>
+              <CalendarHeader
+                {...calendar}
+                handleJumpToday={() => handleSelectDate(formatIsoDate(new Date()))}
+              />
 
               <div className="grid grid-cols-7 gap-y-1 gap-x-0.5 text-center text-xs">
                 {gridCells.map((cell, idx) => {
@@ -383,6 +182,7 @@ export const TableDatePicker: FC<TableDatePickerProps> = ({
             <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800">
               <button
                 type="button"
+                onMouseDown={event => event.preventDefault()}
                 onClick={() => {
                   onSelectDate('');
                   onClose();

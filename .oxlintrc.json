@@ -1,0 +1,16 @@
+{
+  "plugins": ["typescript", "react", "nextjs", "jsx-a11y", "unicorn", "oxc"],
+  "ignorePatterns": [".next/**", "out/**", "build/**", "next-env.d.ts"],
+  "rules": {
+    "no-const-assign": "error",
+    "no-dupe-keys": "error",
+    "no-unreachable": "error",
+    "react/jsx-key": "error",
+    "react/jsx-no-duplicate-props": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "nextjs/no-img-element": "warn",
+    "typescript/no-explicit-any": "error",
+    "no-unused-vars": "warn"
+  }
+}
