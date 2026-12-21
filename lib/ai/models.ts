@@ -3,12 +3,12 @@ export const AI_DAILY_REQUEST_LIMITS = {
     label: 'Gemini 3.5 Flash Lite',
     user: 50,
   },
-  'gemini-3.8-flash': {
-    label: 'Gemini 3.8 Flash',
-    user: 5,
-  },
   'gemini-4-hydrogen': {
     label: 'Gemini 4 Hydrogen',
+    user: 5,
+  },
+  'gemini-helium': {
+    label: 'Gemini Helium',
     user: 5,
   },
 } as const;
@@ -48,8 +48,8 @@ const GEMINI_THINKING_LEVELS: readonly ThinkingEffort[] = ['low', 'medium', 'hig
 
 export const MODELS: ModelDefinition[] = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash', icon: '/notes/google.svg', shortcut: 'Lite', thinking: GEMINI_THINKING_LEVELS },
-  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', icon: '/notes/google.svg', shortcut: '', thinking: GEMINI_THINKING_LEVELS },
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', icon: '/notes/google.svg', shortcut: '', thinking: GEMINI_THINKING_LEVELS },
+  { id: 'gemini-helium', label: 'Gemini Helium', icon: '/notes/google.svg', shortcut: '', thinking: GEMINI_THINKING_LEVELS },
 ];
 
 export const ALLOWED_MODEL_IDS = new Set<string>(MODELS.map(m => m.id));
