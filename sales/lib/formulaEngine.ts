@@ -533,13 +533,13 @@ class ExpressionParser {
       ) {
         this.next();
         const right = this.parseAdditive();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         if (t.value === '<') left = (left as any) < (right as any);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         else if (t.value === '<=') left = (left as any) <= (right as any);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         else if (t.value === '>') left = (left as any) > (right as any);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         else if (t.value === '>=') left = (left as any) >= (right as any);
       } else {
         break;

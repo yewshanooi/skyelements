@@ -326,7 +326,7 @@ function ImageComponent({
           <span className="text-xs">{altText || "Image failed to load"}</span>
         </span>
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- Lexical resizes user-provided data URLs and remote images directly.
+        // oxlint-disable-next-line nextjs/no-img-element -- Lexical resizes user-provided data URLs and remote images directly.
         <img
           ref={imageRef}
           src={src}

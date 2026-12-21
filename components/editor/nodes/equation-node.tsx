@@ -206,7 +206,7 @@ export function KatexRenderer({
 
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- Inline cursor anchors for the equation. */}
+      {/* oxlint-disable-next-line nextjs/no-img-element -- Inline cursor anchors for the equation. */}
       <img
         src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
         width="0"
@@ -214,7 +214,7 @@ export function KatexRenderer({
         alt=""
       />
       <span onDoubleClick={onDoubleClick} ref={katexElementRef} />
-      {/* eslint-disable-next-line @next/next/no-img-element -- Inline cursor anchors for the equation. */}
+      {/* oxlint-disable-next-line nextjs/no-img-element -- Inline cursor anchors for the equation. */}
       <img
         src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
         width="0"
