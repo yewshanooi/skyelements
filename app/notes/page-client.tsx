@@ -123,7 +123,7 @@ export function PageClient({ initialNotes, initialActiveNote }: PageClientProps)
 
   return (
     <div className="h-full w-full overflow-hidden flex flex-col flex-1 min-h-0">
-      <SidebarProvider className="h-full w-full overflow-hidden">
+      <SidebarProvider className="relative h-full min-h-0 w-full overflow-hidden">
         <AppSidebar
           kind="note"
           items={notes}

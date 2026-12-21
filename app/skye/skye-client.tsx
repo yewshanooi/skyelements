@@ -480,7 +480,7 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
           align={isUser ? 'end' : 'start'}
           className={isUser ? 'pb-3 max-w-[90%] sm:max-w-[80%]' : 'pb-3'}
         >
-          <BubbleContent className={`text-base rounded-2xl${isLong ? ' whitespace-pre-line' : ''}`}>
+          <BubbleContent className={`text-sm rounded-2xl${isLong ? ' whitespace-pre-line' : ''}`}>
             {isUser ? (
               isLong ? (
                 <Collapsible open={open} onOpenChange={setOpen}>
@@ -505,7 +505,7 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
                 </ReactMarkdown>
               )
             ) : (
-              <div className="prose dark:prose-invert max-w-none overflow-x-auto overflow-y-hidden scrollbar-thin">
+              <div className="prose prose-sm dark:prose-invert max-w-none overflow-x-auto overflow-y-hidden scrollbar-thin">
                 <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS}>
                   {msg.content}
                 </ReactMarkdown>
@@ -1466,7 +1466,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
   return (
     <div className="h-full w-full overflow-hidden flex flex-col flex-1 min-h-0 bg-background">
-      <SidebarProvider className="h-full w-full overflow-hidden">
+      <SidebarProvider className="relative h-full min-h-0 w-full overflow-hidden">
         <AppSidebar
           kind="chat"
           items={chats}

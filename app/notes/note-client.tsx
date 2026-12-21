@@ -75,21 +75,20 @@ export function NoteClient({ noteId, initialNote, onNoteActivity }: NoteClientPr
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto scrollbar-thin pt-4 sm:pt-8 md:pt-12 pb-0 flex flex-col scrollbar-gutter-stable">
-        <div className="px-5 sm:px-6 md:px-8 pb-12 flex-1">
-          <div className="w-full max-w-3xl mx-auto space-y-4 sm:px-4">
+      <div className="flex-1 overflow-y-auto scrollbar-thin pt-4 sm:pt-8 md:pt-12 pb-0 flex flex-col md:scrollbar-gutter-stable">
+        <div className="px-2 sm:px-3 md:px-8 pb-12 flex-1">
+          <div className="w-full max-w-3xl mx-auto space-y-4 md:px-4">
             <input
               type="text"
               maxLength={50}
               placeholder="New note"
               value={title}
               onChange={handleTitleChange}
-              className="ml-2 sm:ml-4 w-full bg-transparent text-2xl sm:text-3xl font-semibold outline-none placeholder:text-muted-foreground/50"
+              className="pl-2 sm:pl-4 w-full bg-transparent text-2xl sm:text-3xl font-semibold outline-none placeholder:text-muted-foreground/50"
             />
             <Editor
               editorSerializedState={editorState}
               onSerializedChange={handleSerializedChange}
-              className="bg-transparent"
             />
           </div>
         </div>

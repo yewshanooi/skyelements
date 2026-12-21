@@ -1,5 +1,6 @@
 import { createEditor, type SerializedEditorState } from "lexical";
-import { $convertFromMarkdownString, TRANSFORMERS } from "@lexical/markdown";
+import { $convertFromMarkdownString } from "@lexical/markdown";
+import { EDITOR_TRANSFORMERS } from "@/components/editor/transformers";
 import { nodes } from "@/components/editor/nodes";
 
 export function parseNoteContent(content?: string): SerializedEditorState | undefined {
@@ -14,7 +15,7 @@ export function parseNoteContent(content?: string): SerializedEditorState | unde
 
   const editor = createEditor({ namespace: "NoteMarkdownParser", nodes });
   editor.update(() => {
-    $convertFromMarkdownString(content, TRANSFORMERS);
+    $convertFromMarkdownString(content, EDITOR_TRANSFORMERS);
   }, { discrete: true });
 
   return editor.getEditorState().toJSON();

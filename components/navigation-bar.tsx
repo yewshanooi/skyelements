@@ -179,7 +179,6 @@ export function NavigationBar() {
             <SheetContent 
               side="top" 
               showCloseButton={false}
-              hideOverlay
               className="fixed inset-x-0 top-32 bottom-0 z-30 m-0 flex h-auto w-screen max-w-none flex-col rounded-none border-none bg-background p-0 pb-8 pt-4 duration-200 ease-in-out data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
             >
               <SheetTitle className="sr-only">Navigation Menu</SheetTitle>

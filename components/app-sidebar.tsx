@@ -60,12 +60,14 @@ export function AppSidebar({
   const addLabel = isChat ? "New chat" : "Add a note";
   const { isMobile } = useSidebar();
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  // Keep the title visible while the dialog animates out after deletion.
+  const [deleteTitle, setDeleteTitle] = useState("");
 
   const pendingDelete = items.find(item => item.id === pendingDeleteId);
 
   return (
     <>
-      <Sidebar variant="sidebar">
+      <Sidebar variant="sidebar" className="absolute h-full">
         <SidebarContent>
           <SidebarGroup className="group-data-[collapsible=icon]:hidden">
             <SidebarGroupLabel>{isChat ? "Chats" : "Notes"}</SidebarGroupLabel>
@@ -118,7 +120,10 @@ export function AppSidebar({
                         <DropdownMenuItem
                           className="cursor-pointer"
                           variant="destructive"
-                          onClick={() => setPendingDeleteId(item.id)}
+                          onClick={() => {
+                            setDeleteTitle(item.title || `New ${kind}`);
+                            setPendingDeleteId(item.id);
+                          }}
                         >
                           <Trash2 className="text-muted-foreground" />
                           <span>Delete</span>
@@ -164,7 +169,7 @@ export function AppSidebar({
             </AlertDialogMedia>
             <AlertDialogTitle>Delete {kind}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Deleting <strong className="break-all">{pendingDelete?.title || `New ${kind}`}</strong> is permanent.
+              Deleting <strong className="break-all">{deleteTitle}</strong> is permanent.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
