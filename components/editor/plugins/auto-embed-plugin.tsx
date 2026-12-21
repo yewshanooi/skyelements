@@ -102,6 +102,8 @@ class EditorAutoEmbedOption extends AutoEmbedOption {
   }
 }
 
+const dismissIcon = <LucideX className="size-4 text-muted-foreground" />;
+
 export function AutoEmbedPlugin() {
   const { t } = useTranslation();
   const { dir } = useLanguage();
@@ -114,7 +116,7 @@ export function AutoEmbedPlugin() {
     ) => [
       new EditorAutoEmbedOption(
         t.autoEmbedDismiss,
-        <LucideX className="size-4 text-muted-foreground" />,
+        dismissIcon,
         {
           onSelect: dismissFn,
         },
