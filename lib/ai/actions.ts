@@ -7,7 +7,6 @@ import {
   type AiDailyUsage,
   type AiModelId,
   ALLOWED_MODEL_IDS,
-  DEFAULT_THINKING_EFFORT,
   normalizeThinkingEffort,
   type ThinkingEffort,
 } from '@/lib/ai/models';
@@ -154,14 +153,46 @@ export interface GenerateAiResult {
   toolResults?: AiToolResult[];
 }
 
-export async function generateAiResponse(
-  prompt: string,
-  model: string = 'gemini-3.5-flash-lite',
-  history: AiChatMessage[] = [],
-  attachments: AiAttachmentRef[] = [],
-  effort: ThinkingEffort = DEFAULT_THINKING_EFFORT,
-): Promise<GenerateAiResult> {
+// Resolve the turn from persisted messages so switching views cannot change its context.
+export async function replyToAiMessage(
+  chatId: string, messageId: string, model: string, effort: ThinkingEffort,
+) {
   const { supabase, user } = await getAuthenticatedClient();
+  const { data, error } = await supabase
+    .from('ai_messages')
+    .select('id, role, content, ai_chats!inner(user_id), attachments:ai_attachments(file_url, file_name, file_mime_type, position)')
+    .eq('chat_id', chatId)
+    .eq('ai_chats.user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(101);
+  const [current, ...previous] = data ?? [];
+  if (error || !current || current.id !== messageId || current.role !== 'user') {
+    throw new Error('Chat turn unavailable');
+  }
+  const attachments = current.attachments
+    .sort((a, b) => a.position - b.position)
+    .map(a => ({ storagePath: a.file_url, fileName: a.file_name, mimeType: a.file_mime_type }));
+  const result = await generateAiResponse(
+    current.content, model, previous.reverse().map(({ role, content }) => ({ role, content })),
+    attachments, effort, { supabase, user },
+  );
+  try {
+    const saved = await saveAiMessage(chatId, 'assistant', result.text, result.toolResults);
+    return { ...result, id: saved.id };
+  } catch (error) {
+    console.error('Failed to save Skye reply', error);
+    return { ...result, id: null };
+  }
+}
+
+async function generateAiResponse(
+  prompt: string,
+  model: string,
+  history: AiChatMessage[],
+  attachments: AiAttachmentRef[],
+  effort: ThinkingEffort,
+  { supabase, user }: Awaited<ReturnType<typeof getAuthenticatedClient>>,
+): Promise<GenerateAiResult> {
 
   if (!ALLOWED_MODEL_IDS.has(model)) {
     return { text: 'Sorry, the requested model is not available.' };
@@ -205,6 +236,9 @@ export async function generateAiResponse(
 
     for (const f of downloads) {
       if (f) files.push(f);
+    }
+    if (files.length !== boundedAttachments.length) {
+      return { text: "I couldn't read all the attachments. Please reattach the files and try again." };
     }
   }
 
@@ -724,6 +758,10 @@ export async function saveAiMessage(
   }
 
   const safeContent = typeof content === 'string' ? content.slice(0, 50000) : '';
+  if (!Array.isArray(attachments) || attachments.length > 5 ||
+      attachments.some(att => !isValidStoragePath(att?.storagePath, user.id))) {
+    throw new Error('Invalid message attachments');
+  }
 
   const { data: msgData, error: msgErr } = await supabase
     .from('ai_messages')
@@ -744,24 +782,20 @@ export async function saveAiMessage(
   const message = msgData as AiMessage;
 
   // Insert attachments if any with strict storage path & MIME validation
-  if (Array.isArray(attachments) && attachments.length > 0) {
-    const validAttachments = attachments
-      .slice(0, 5)
-      .filter((att) => isValidStoragePath(att.storagePath, user.id));
-
-    if (validAttachments.length > 0) {
-      const attachmentRows = validAttachments.map((att, idx) => ({
-        message_id: message.id,
-        file_url: att.storagePath,
-        file_mime_type: resolveAttachmentMimeType(att.fileName, att.mimeType),
-        file_name: sanitizeFileName(att.fileName),
-        position: idx,
-      }));
-
-      const { error: attErr } = await supabase.from('ai_attachments').insert(attachmentRows);
-      if (attErr) {
-        console.error('[AI Actions] attachment insert error:', attErr);
-      }
+  if (attachments.length > 0) {
+    const attachmentRows = attachments.map((att, idx) => ({
+      message_id: message.id,
+      file_url: att.storagePath,
+      file_mime_type: resolveAttachmentMimeType(att.fileName, att.mimeType),
+      file_name: sanitizeFileName(att.fileName),
+      position: idx,
+    }));
+    const { error: attErr } = await supabase.from('ai_attachments').insert(attachmentRows);
+    if (attErr) {
+      const { error: cleanupError } = await supabase.from('ai_messages')
+        .delete().eq('id', message.id).eq('chat_id', chatId);
+      console.error('[AI Actions] attachment insert failed', attErr, cleanupError);
+      throw new Error('Could not save attachments');
     }
   }
 
