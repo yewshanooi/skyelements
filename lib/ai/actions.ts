@@ -9,12 +9,20 @@ import {
   ALLOWED_MODEL_IDS,
   normalizeThinkingEffort,
   type ThinkingEffort,
+  runToolTurn,
+  type AiChat,
+  type AiChatMessage,
+  type AiMessage,
+  type AiMessageWithAttachments,
+  type AiAttachment,
+  type AiAttachmentRef,
+  type AiFileAttachment,
+  type AiToolResult,
 } from '@/lib/ai/models';
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { runToolTurn } from './tool-turn';
 import { AI_TOOLS, executeAiTool } from './tools';
-import { loadUserSalesOptions } from '@/sales/lib/optionLookup';
+import { loadUserSalesOptions } from '@/app/sales/lib/options';
 import {
   buildOptimizedAiHistory,
   getChatDate,
@@ -24,17 +32,7 @@ import {
   isValidUuid,
   MAX_INPUT_CHARS,
 } from './context';
-import type {
-  AiChat,
-  AiChatMessage,
-  AiMessage,
-  AiMessageWithAttachments,
-  AiAttachment,
-  AiAttachmentRef,
-  AiFileAttachment,
-  AiToolResult,
-} from './types';
-import type { SalesInsightData } from '@/sales/types/ai';
+import type { SalesInsightData } from '@/app/sales/types';
 
 const BUCKET = 'chat-uploads';
 const SIGNED_URL_EXPIRY = 3600; // 1 hour
@@ -395,7 +393,6 @@ function sanitizeSalesInsightData(input: unknown): SalesInsightData | null {
     recentPeriods,
   };
 }
-
 
 /** Load today's saved insight without invoking the AI model. */
 export async function getSavedSalesInsight(): Promise<{ text?: string; error?: string }> {

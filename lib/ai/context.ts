@@ -1,6 +1,6 @@
-import type { AiChatMessage } from './types';
-import type { SalesOption } from '@/sales/lib/optionTypes';
-import { formatOptionsForPrompt } from '@/sales/lib/optionLookup';
+import type { AiChatMessage } from './models';
+import type { SalesOption } from '@/app/sales/types';
+import { formatOptionsForPrompt } from '@/app/sales/lib/options';
 
 // ---------------------------------------------------------------------------
 // File type support (for chat attachments)

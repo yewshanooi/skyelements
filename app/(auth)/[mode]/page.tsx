@@ -1,7 +1,36 @@
-import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
-import { redirectIfAuthenticated, redirectIfNotAuthenticated } from "@/lib/auth/guards";
-import { sanitizeRedirectTo } from "@/lib/auth/redirect";
+import { redirect, notFound } from 'next/navigation';
+import { sanitizeRedirectTo } from '@/lib/auth/redirect';
+import { createClient } from '@/lib/supabase/server';
+import { type User } from '@supabase/supabase-js';
+import { type Metadata } from 'next';
+
+/**
+ * Redirects the user to the specified path if they are already authenticated.
+ * Used on guest-only pages like login, signup, forgot-password.
+ */
+async function redirectIfAuthenticated(path: string = '/apps'): Promise<void> {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+
+    if (data?.user) {
+        redirect(sanitizeRedirectTo(path, '/apps'));
+    }
+}
+
+/**
+ * Redirects the user to the specified path if they are NOT authenticated.
+ * Returns the authenticated User if valid.
+ */
+async function redirectIfNotAuthenticated(path: string = '/login'): Promise<User> {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+
+    if (!data?.user) {
+        redirect(sanitizeRedirectTo(path, '/login'));
+    }
+
+    return data.user;
+}
 
 const VALID_AUTH_MODES = ["login", "signup", "forgot-password", "reset-password"] as const;
 type AuthMode = typeof VALID_AUTH_MODES[number];

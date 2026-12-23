@@ -2,7 +2,18 @@
 
 import { setItemPinned, sortByPinned } from "@/lib/utils";
 import { useState, useSyncExternalStore, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
-import { toolFailed } from "@/lib/ai/tool-turn";
+import {
+  toolFailed,
+  type AiChat,
+  type AiMessageWithAttachments,
+  type AiToolResult,
+  AI_USAGE_UPDATED_EVENT,
+  DEFAULT_THINKING_EFFORT,
+  getThinkingOptions,
+  MODELS,
+  THINKING_EFFORT_PREFERENCE_KEY,
+  type ThinkingEffort,
+} from "@/lib/ai/models";
 import { ChatSession, type DisplayMessage, type PendingAttachment } from "./chat-session";
 import Image from "next/image";
 import Link from "next/link";
@@ -89,11 +100,6 @@ import {
   togglePinAiChat,
   deleteAiChat,
 } from "@/lib/ai/actions";
-import type {
-  AiChat,
-  AiMessageWithAttachments,
-  AiToolResult,
-} from "@/lib/ai/types";
 import {
   isImageMimeType,
   isSupportedMimeType,
@@ -102,14 +108,6 @@ import {
   MAX_INPUT_CHARS,
 } from "@/lib/ai/context";
 import { createClient } from "@/lib/supabase/client";
-import {
-  AI_USAGE_UPDATED_EVENT,
-  DEFAULT_THINKING_EFFORT,
-  getThinkingOptions,
-  MODELS,
-  THINKING_EFFORT_PREFERENCE_KEY,
-  type ThinkingEffort,
-} from "@/lib/ai/models";
 import type { UserProfile } from "@/lib/profile";
 import { AppSidebar } from "@/components/app-sidebar";
 
@@ -310,7 +308,6 @@ function ToolResultCard({ card }: { card: NonNullable<AiToolResult['card']> }) {
     );
   }
 
-
   if (card.type === 'sale_created') {
     return (
       <div className="my-2.5 p-3 rounded-xl border border-blue-500/30 bg-blue-500/5 max-w-xl text-xs space-y-1.5">
@@ -402,7 +399,6 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
       console.error('Failed to copy text:', err);
     }
   };
-
 
   return (
     <div className="flex flex-col">

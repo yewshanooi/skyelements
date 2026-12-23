@@ -18,7 +18,7 @@ import { UserNav } from "@/components/user-nav";
 import { cn } from "@/lib/utils";
 import { findMiniApp, MINI_APPS } from "@/components/mini-apps";
 import { NavigationBar } from "@/components/navigation-bar";
-import { AuthModalProvider, useAuthModal } from "@/components/auth/AuthModalContext";
+import { AuthModalProvider, useAuthModal } from "@/components/auth/provider";
 
 function MiniAppHeader({ user, activeApp, pathname }: {
   user: UserProfile | null;
@@ -46,8 +46,8 @@ function MiniAppHeader({ user, activeApp, pathname }: {
             <Image
               src="/logo/skyelements.png"
               alt="SkyElements Logo"
-              width={160}
-              height={37}
+              width={239}
+              height={55}
               className="hidden h-7 w-auto select-none sm:block"
               priority
             />

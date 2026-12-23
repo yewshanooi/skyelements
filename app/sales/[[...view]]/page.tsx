@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { SalesClient } from "@/sales/layout/SalesClient";
-import { salesViewPath } from "@/sales/lib/filterUtils";
-import { isViewMode } from "@/sales/types";
-import { fetchSalesAction } from "@/sales/services/salesActions";
-import { fetchOptionsAction } from "@/sales/services/optionsActions";
-import { fetchSettingsAction } from "@/sales/services/settingsActions";
+import { SalesClient } from "@/app/sales/sales-client";
+import { salesViewPath } from "@/app/sales/lib/filters";
+import { isViewMode } from "@/app/sales/types";
+import { fetchSalesAction, fetchOptionsAction, fetchSettingsAction } from "@/app/sales/actions";
 import { getPacificCalendarDate } from "@/lib/ai/models";
-
 
 export const metadata: Metadata = {
   title: "Sales Dashboard",

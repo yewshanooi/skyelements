@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { PageClient } from "./page-client";
-import { listNotes, getNote, type Note, type NoteSummary } from "./note-actions";
+import { PageClient } from "./notes-client";
+import { listNotes, getNote, type Note, type NoteSummary } from "./actions";
 
 export const metadata: Metadata = {
   title: "Notes",

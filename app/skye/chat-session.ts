@@ -1,5 +1,10 @@
-import type { AiAttachmentRef, AiChat, AiMessageWithAttachments, AiToolResult } from "@/lib/ai/types";
-import type { ThinkingEffort } from "@/lib/ai/models";
+import type {
+  AiAttachmentRef,
+  AiChat,
+  AiMessageWithAttachments,
+  AiToolResult,
+  ThinkingEffort,
+} from "@/lib/ai/models";
 
 export type PendingAttachment = {
   id: string;
@@ -26,7 +31,6 @@ export type DisplayMessage = {
   toolResults?: AiToolResult[];
   attachments: DisplayAttachment[];
 };
-
 
 type ChatState = {
   id: string | null;

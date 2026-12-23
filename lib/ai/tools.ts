@@ -1,10 +1,7 @@
 import { Type, type FunctionDeclaration } from '@google/genai';
-import { executeSalesMetricsQuery } from '@/sales/services/salesAnalyticsEngine';
-import type { QuerySalesMetricsArgs } from '@/sales/types/ai';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AiToolResult } from './types';
-import { isValidUuid } from './context';
+import { executeSalesMetricsQuery } from '@/app/sales/lib/analytics';
 import {
+  type QuerySalesMetricsArgs,
   DEFAULT_OPTION_COLOR,
   MAX_OPTION_NAME_LENGTH,
   OPTION_TYPES,
@@ -12,12 +9,15 @@ import {
   isOptionType,
   isValidOptionColor,
   type OptionType,
-} from '@/sales/lib/optionTypes';
+} from '@/app/sales/types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AiToolResult } from './models';
+import { isValidUuid } from './context';
 import {
   groupOptionNames,
   loadUserSalesOptions,
   matchOptionName,
-} from '@/sales/lib/optionLookup';
+} from '@/app/sales/lib/options';
 
 const OPTION_COLOR_NAMES = [
   'default', 'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red',

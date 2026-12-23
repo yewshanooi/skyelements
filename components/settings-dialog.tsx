@@ -58,13 +58,12 @@ import {
   AlertDialogTitle,
   AlertDialogMedia,
 } from "@/components/ui/alert-dialog"
-import { useIsMobile } from "@/hooks/use-mobile"
+import { useIsMobile } from "@/lib/hooks/use-mobile"
 import { createClient } from "@/lib/supabase/client"
-import { deleteAccount, updateProfile } from "@/lib/actions/profile"
+import { deleteAccount, updateProfile, signout as authSignout } from "@/lib/auth/actions";
 import { MAX_DISPLAY_NAME_LENGTH, type UserProfile } from "@/lib/profile"
-import { signout as authSignout } from "@/lib/actions/auth"
 import { deleteAllAiChats as apiDeleteAllChats, getAiDailyUsage as apiGetAiDailyUsage } from "@/lib/ai/actions"
-import { deleteAllNotes as apiDeleteAllNotes } from "@/app/notes/note-actions"
+import { deleteAllNotes as apiDeleteAllNotes } from "@/app/notes/actions"
 import {
   AI_DAILY_REQUEST_LIMITS,
   getNextPacificMidnight,
