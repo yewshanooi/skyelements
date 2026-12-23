@@ -2,6 +2,7 @@
 
 import { setItemPinned, sortByPinned } from "@/lib/utils";
 import { useState, useSyncExternalStore, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
+import { toolFailed } from "@/lib/ai/tool-turn";
 import { ChatSession, type DisplayMessage, type PendingAttachment } from "./chat-session";
 import Image from "next/image";
 import Link from "next/link";
@@ -357,12 +358,17 @@ function getAiToolMarkers(toolResults: AiToolResult[]): ToolMarkerItem[] {
   for (const tr of toolResults) {
     const rawName = (tr.toolName || ('name' in tr && typeof tr.name === 'string' ? tr.name : '')).trim();
     const lowerName = rawName.toLowerCase();
-    if (!lowerName.startsWith('ai_') || seen.has(lowerName)) continue;
-    seen.add(lowerName);
+    const failed = toolFailed(tr);
+    const key = lowerName + (failed ? '-failed' : '');
+    if (!lowerName.startsWith('ai_') || seen.has(key)) continue;
+    seen.add(key);
 
     const known = TOOL_LABELS[lowerName];
-    if (known) {
-      markers.push({ label: known.label, tooltip: known.tooltip, icon: known.icon });
+    if (failed) {
+      const label = known?.label ?? 'Tool';
+      markers.push({ label: label + ' failed', tooltip: label + ' failed', icon: X });
+    } else if (known) {
+      markers.push(known);
     } else {
       const words = rawName.replace(/^ai_/i, '').split('_');
       const verb = words[0];
@@ -440,6 +446,9 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
         </div>
       )}
 
+      {msg.unsavedFor && (
+        <p className="text-sm text-destructive">Unsaved reply. Copy it before leaving this page.</p>
+      )}
       {/* Tool results if any */}
       {msg.toolResults?.map((tr, idx) => tr.card && (
         <div key={idx} className="mb-2 max-w-3xl">
@@ -851,6 +860,8 @@ async function readMessages(id: string): Promise<AiMessageWithAttachments[]> {
 
 export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const [chats, setChats] = useState<AiChat[]>([]);
+  const [listFailed, setListFailed] = useState(false);
+  const [listAttempt, setListAttempt] = useState(0);
   const [session, setSession] = useState(() => new ChatSession());
   const [sessions] = useState(() => new Set([session]));
   const { id: activeChatId, messages, prompt, pendingAttachments, status, error, attachmentError, needsRefresh } =
@@ -899,15 +910,22 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
   useEffect(() => {
     let active = true;
+    const invalidate = () => { active = false; };
+    window.addEventListener("skyelements:chats-cleared", invalidate);
     listAiChats()
       .then((loadedChats) => {
         if (!active) return;
         setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
         setChats(prev => sortByPinned([...prev, ...loadedChats.filter(chat => !prev.some(c => c.id === chat.id))]));
       })
-      .catch(console.error);
-    return () => { active = false; };
-  }, []);
+      .catch(() => {
+        if (active) setListFailed(true);
+      });
+    return () => {
+      invalidate();
+      window.removeEventListener("skyelements:chats-cleared", invalidate);
+    };
+  }, [listAttempt]);
 
   useEffect(() => {
     const container = chatScrollContainerRef.current;
@@ -948,6 +966,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
   useEffect(() => {
     const handleChatsCleared = () => {
+      setListFailed(false);
       sessions.forEach(item => item.dispose());
       sessions.clear();
       setChats([]);
@@ -1242,7 +1261,10 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
           const response = await fetch("/skye/messages", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chatId, messageId, model, effort }),
+            body: JSON.stringify({
+              chatId, messageId, model, effort,
+              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            }),
             signal: AbortSignal.timeout(180000),
           });
           if (!response.ok) throw new Error("Skye reply failed");
@@ -1342,6 +1364,15 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
             </div>
           </header>
 
+          {listFailed && (
+            <div role="alert" className="flex items-center justify-center gap-3 text-sm">
+              Couldn’t load the chat list.
+              <Button variant="outline" onClick={() => {
+                setListFailed(false);
+                setListAttempt(attempt => attempt + 1);
+              }}>Retry</Button>
+            </div>
+          )}
           {/* Main Chat View */}
           <div className="flex-1 overflow-hidden h-[calc(100%-3rem)]">
             {status === "failed" ? (
@@ -1396,7 +1427,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
                                     <SearchIcon />
                                   </MarkerIcon>
                                   <MarkerContent>
-                                    Explored {msg.attachments.length} {msg.attachments.length === 1 ? 'file' : 'files'}
+                                    Attached {msg.attachments.length} {msg.attachments.length === 1 ? 'file' : 'files'}
                                   </MarkerContent>
                                 </Marker>
                               )}

@@ -157,17 +157,31 @@ export function buildOptimizedAiHistory(
 // Lean System Instruction Generator
 // ---------------------------------------------------------------------------
 
+// Freeze the user's calendar day once for all model and tool calls in a turn.
+export function getChatDate(timeZone?: string, instant = new Date()): string {
+  if (typeof timeZone === 'string' && timeZone.length <= 100) {
+    try {
+      return new Intl.DateTimeFormat('sv-SE', {
+        timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(instant);
+    } catch {
+      // Older clients can send a time zone unknown to the server.
+    }
+  }
+  return instant.toISOString().slice(0, 10);
+}
+
 export function buildAiSystemInstruction(
   displayName?: string,
   customInstruction?: string,
-  salesOptions: SalesOption[] = []
+  salesOptions: SalesOption[] = [],
+  todayStr = getChatDate(),
 ): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   const formatDate = (d: Date) =>
     `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 
-  const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
+  const now = new Date(todayStr + 'T00:00:00Z');
   const currentYear = now.getUTCFullYear();
   const currentMonthNum = now.getUTCMonth() + 1;
   const currentYearMonth = `${currentYear}-${pad(currentMonthNum)}`;
@@ -209,7 +223,7 @@ ALWAYS anchor date filters using these exact dates. Never calculate dates mental
 2. **Sales Dashboard**:
    - \`ai_query_sales_metrics\`: ALWAYS call this tool for financial questions, revenue, profit, costs, order counts, breakdowns by category/marketplace/customer/status, and trends. STRICT ZERO LLM MATH: Never guess or calculate totals yourself.
    - \`ai_search_sales\`: Use to find specific order records by customer name, item name, store, or order status.
-   - \`ai_create_sale\`: Use to record a new order. Category, Store, Payment Method, Order Status and Payment Status are the user's OWN options (see USER'S SALES OPTIONS below). Leave a field blank if the user didn't mention it. Never guess or invent values and never assume defaults like a particular store or status. If the user names a value that isn't a saved option, nothing is recorded: ask whether they want to use an existing option or create the new one.
+   - \`ai_create_sale\`: Use to record a new order. Pass the requested date as YYYY-MM-DD or omit it for today. Category, Store, Payment Method, Order Status and Payment Status are the user's OWN options (see USER'S SALES OPTIONS below). Leave a field blank if the user didn't mention it. Never guess or invent values and never assume defaults like a particular store or status. If the user names a value that isn't a saved option, nothing is recorded: ask whether they want to use an existing option or create the new one.
    - \`ai_create_sales_option\`: Use to create a new option ONLY when the user asks for it or confirms it. New options get a default color unless the user asks for one.
 
 3. **Cross-App Workflows**:

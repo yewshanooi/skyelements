@@ -20,6 +20,7 @@ type DisplayAttachment = {
 
 export type DisplayMessage = {
   id: string;
+  unsavedFor?: string;
   role: 'user' | 'assistant';
   content: string;
   toolResults?: AiToolResult[];
@@ -99,13 +100,20 @@ export class ChatSession {
     this.update({ status: "loading", error: null });
     try {
       const rows = await read(id);
-      const messages = rows.map(m => ({
+      const messages: DisplayMessage[] = rows.map(m => ({
         id: m.id, role: m.role, content: m.content, toolResults: m.tool_calls ?? undefined,
         attachments: m.attachments.map(a => ({
           fileUrl: a.signedFileUrl || a.file_url,
           fileName: a.file_name, fileMimeType: a.file_mime_type,
         })),
       }));
+      // A later successful turn must not erase an earlier unsaved answer.
+      for (const local of this.state.messages) {
+        if (!local.unsavedFor) continue;
+        const index = messages.findIndex(m => m.id === local.unsavedFor);
+        if (index < 0 || messages[index + 1]?.role === "assistant") continue;
+        messages.splice(index + 1, 0, local);
+      }
       this.releaseMessagePreviews();
       this.update({ messages, status: "idle", needsRefresh: false });
     } catch {
@@ -144,13 +152,14 @@ export class ChatSession {
       })));
       saved = true;
       if (this.disposed) return;
+      const persisted = { ...userMessage, id: message.id };
       const reply = await io.reply(id, message.id, model, effort);
       this.update({
-        messages: [...this.state.messages, {
+        messages: [...messages, persisted, {
           id: reply.id ?? crypto.randomUUID(), role: "assistant", content: reply.text,
+          unsavedFor: reply.id ? undefined : message.id,
           toolResults: reply.toolResults, attachments: [],
         }],
-        error: reply.id ? null : "This reply could not be saved. Copy it before leaving this page.",
       });
     } catch {
       this.update(saved
