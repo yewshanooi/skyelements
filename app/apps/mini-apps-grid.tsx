@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { MINI_APPS } from "@/components/mini-apps";
-import { useAuthModal } from "@/components/auth/AuthModalContext";
+import { useAuthModal } from "@/components/auth/provider";
 
 function AppLink({
   href,

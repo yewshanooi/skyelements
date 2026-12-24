@@ -7,33 +7,32 @@ import {
   type AiDailyUsage,
   type AiModelId,
   ALLOWED_MODEL_IDS,
-  DEFAULT_THINKING_EFFORT,
   normalizeThinkingEffort,
   type ThinkingEffort,
+  runToolTurn,
+  type AiChat,
+  type AiChatMessage,
+  type AiMessage,
+  type AiMessageWithAttachments,
+  type AiAttachment,
+  type AiAttachmentRef,
+  type AiFileAttachment,
+  type AiToolResult,
 } from '@/lib/ai/models';
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { AI_TOOLS, executeAiTool } from './tools';
-import { loadUserSalesOptions } from '@/sales/lib/optionLookup';
+import { loadUserSalesOptions } from '@/app/sales/lib/options';
 import {
   buildOptimizedAiHistory,
+  getChatDate,
   buildAiSystemInstruction,
   resolveAttachmentMimeType,
   isSupportedMimeType,
   isValidUuid,
   MAX_INPUT_CHARS,
 } from './context';
-import type {
-  AiChat,
-  AiChatMessage,
-  AiMessage,
-  AiMessageWithAttachments,
-  AiAttachment,
-  AiAttachmentRef,
-  AiFileAttachment,
-  AiToolResult,
-} from './types';
-import type { SalesInsightData } from '@/sales/types/ai';
+import type { SalesInsightData } from '@/app/sales/types';
 
 const BUCKET = 'chat-uploads';
 const SIGNED_URL_EXPIRY = 3600; // 1 hour
@@ -154,14 +153,50 @@ export interface GenerateAiResult {
   toolResults?: AiToolResult[];
 }
 
-export async function generateAiResponse(
-  prompt: string,
-  model: string = 'gemini-3.5-flash-lite',
-  history: AiChatMessage[] = [],
-  attachments: AiAttachmentRef[] = [],
-  effort: ThinkingEffort = DEFAULT_THINKING_EFFORT,
-): Promise<GenerateAiResult> {
+// Resolve the turn from persisted messages so switching views cannot change its context.
+export async function replyToAiMessage(
+  chatId: string, messageId: string, model: string, effort: ThinkingEffort,
+  timeZone?: string,
+) {
   const { supabase, user } = await getAuthenticatedClient();
+  const { data, error } = await supabase
+    .from('ai_messages')
+    .select('id, role, content, ai_chats!inner(user_id), attachments:ai_attachments(file_url, file_name, file_mime_type, position)')
+    .eq('chat_id', chatId)
+    .eq('ai_chats.user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(101);
+  const [current, ...previous] = data ?? [];
+  if (error || !current || current.id !== messageId || current.role !== 'user') {
+    throw new Error('Chat turn unavailable');
+  }
+  const attachments = current.attachments
+    .sort((a, b) => a.position - b.position)
+    .map(a => ({ storagePath: a.file_url, fileName: a.file_name, mimeType: a.file_mime_type }));
+  const result = await generateAiResponse(
+    current.content, model, previous.reverse().map(({ role, content, attachments }) => ({
+      role, content: content || (attachments.length ? '[User sent attachments]' : ''),
+    })),
+    attachments, effort, getChatDate(timeZone), { supabase, user },
+  );
+  try {
+    const saved = await saveAiMessage(chatId, 'assistant', result.text, result.toolResults);
+    return { ...result, id: saved.id };
+  } catch (error) {
+    console.error('Failed to save Skye reply', error);
+    return { ...result, id: null };
+  }
+}
+
+async function generateAiResponse(
+  prompt: string,
+  model: string,
+  history: AiChatMessage[],
+  attachments: AiAttachmentRef[],
+  effort: ThinkingEffort,
+  today: string,
+  { supabase, user }: Awaited<ReturnType<typeof getAuthenticatedClient>>,
+): Promise<GenerateAiResult> {
 
   if (!ALLOWED_MODEL_IDS.has(model)) {
     return { text: 'Sorry, the requested model is not available.' };
@@ -206,17 +241,18 @@ export async function generateAiResponse(
     for (const f of downloads) {
       if (f) files.push(f);
     }
+    if (files.length !== boundedAttachments.length) {
+      return { text: "I couldn't read all the attachments. Please reattach the files and try again." };
+    }
   }
 
   const ai = getAIClient();
 
   // 4. Assemble Gemini contents array
-  const contents: Content[] = [
-    ...optimizedHistory.map((msg) => ({
-      role: msg.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: typeof msg.content === 'string' ? msg.content.slice(0, 20000) : '' }],
-    } as Content)),
-  ];
+  const contents: Content[] = optimizedHistory.filter(msg => msg.content.trim()).map(msg => ({
+    role: msg.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: msg.content.slice(0, 20000) }],
+  }));
 
   const userParts: Content['parts'] = [];
   let leadingPrompt = sanitizedPrompt;
@@ -246,118 +282,36 @@ export async function generateAiResponse(
   const displayName = typeof user.user_metadata?.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
   const customInstruction = typeof user.user_metadata?.system_instruction === 'string' ? user.user_metadata.system_instruction.trim() : '';
   const salesOptions = await loadUserSalesOptions(supabase, user.id);
-  const systemInstruction = buildAiSystemInstruction(displayName, customInstruction, salesOptions);
+  const systemInstruction = buildAiSystemInstruction(displayName, customInstruction, salesOptions, today);
   const thinkingConfig = buildThinkingConfig(model, effort);
 
-  const toolResultsAccumulator: AiToolResult[] = [];
-  const maxToolRounds = 5;
-
-  const generateResponse = (quotaReserved = false) => {
-    const request = () => ai.models.generateContent({
+  return runToolTurn(
+    contents,
+    () => ai.models.generateContent({
       model,
       contents,
       config: {
-        ...(thinkingConfig ? { thinkingConfig } : {}),
+        thinkingConfig,
         systemInstruction,
         tools: [{ functionDeclarations: AI_TOOLS }],
       },
-    });
+    }),
+    () => reserveAiRequest(user.id, model),
+    (name, args) => executeAiTool(name, args, supabase, user.id, today),
+    explainGenerationError,
+  );
+}
 
-    return quotaReserved ? request() : reserveAiRequest(user.id, model).then(request);
-  };
-
-  try {
-    let response = await generateResponse();
-
-    for (let round = 0; round < maxToolRounds; round += 1) {
-      const candidate = response.candidates?.[0];
-      const functionCalls = candidate?.content?.parts
-        ?.flatMap(({ functionCall }) => functionCall?.name ? [{ ...functionCall, name: functionCall.name }] : []);
-
-      if (!functionCalls || functionCalls.length === 0) {
-        return {
-          text: response.text || "I'm ready to help with your Notes and Sales.",
-          toolResults: toolResultsAccumulator,
-        };
-      }
-
-      // Reserve the next model call before running tools, since tools can mutate user data.
-      await reserveAiRequest(user.id, model);
-
-      const toolExecutions = await Promise.all(
-        functionCalls.map(async (call) => {
-          const toolRes = await executeAiTool(
-            call.name,
-            call.args ?? {},
-            supabase,
-            user.id
-          );
-          return {
-            toolRes,
-            responsePart: {
-              functionResponse: {
-                ...(call.id ? { id: call.id } : {}),
-                name: call.name,
-                response: toolRes.output,
-              },
-            },
-          };
-        })
-      );
-
-      contents.push({
-        role: 'model',
-        parts: candidate?.content?.parts || [],
-      } as Content);
-      contents.push({
-        role: 'user',
-        parts: toolExecutions.map(({ responsePart }) => responsePart),
-      } as Content);
-      toolResultsAccumulator.push(...toolExecutions.map(({ toolRes }) => toolRes));
-
-      // Keep tools enabled so the model can complete dependent workflows such
-      // as finding a note, reading it, and then updating it.
-      response = await generateResponse(true);
-    }
-
-    const lastOutput = toolResultsAccumulator.at(-1)?.output;
-    const outputMessage =
-      lastOutput && typeof lastOutput === 'object' && 'message' in lastOutput &&
-      typeof lastOutput.message === 'string'
-        ? lastOutput.message
-        : null;
-
-    return {
-      text: response.text || outputMessage ||
-        'The requested tools completed, but I could not generate a final response. Please try again.',
-      toolResults: toolResultsAccumulator,
-    };
-  } catch (error) {
-    if (error instanceof AiDailyLimitError) {
-      return { text: getAiLimitMessage(error.reason) };
-    }
-    if (error instanceof AiUsageUnavailableError) {
-      return {
-        text: '⚠️ **Skye is temporarily unavailable**\n\nDaily usage limits could not be checked. Please try again shortly.',
-      };
-    }
-
-    console.error('[AI Actions] Error generating content:', error);
-
-    const status = getErrorStatus(error);
-    if (status === 429) {
-      return {
-        text: `⚠️ **Quota Exceeded**\n\nThe free quota for the ${model} model has been reached. Please switch to another model or try again later.`,
-      };
-    }
-    if (status === 503) {
-      return {
-        text: '⚠️ **Service Temporarily Unavailable**\n\nGoogle Gemini is experiencing heavy demand right now. Please try again in a few moments.',
-      };
-    }
-    return {
-      text: "Sorry, I couldn't complete your request at this time. Please try again.",
-    };
+function explainGenerationError(error: unknown) {
+  if (error instanceof AiDailyLimitError) return getAiLimitMessage(error.reason);
+  if (error instanceof AiUsageUnavailableError) {
+    return 'Daily usage limits could not be checked. Skye is temporarily unavailable.';
+  }
+  console.error('[AI Actions] Error generating content:', error);
+  switch (getErrorStatus(error)) {
+    case 429: return 'The model is currently rate limited. Switch models or wait a few minutes.';
+    case 503: return 'Google Gemini is experiencing heavy demand and could not finish the request.';
+    default: return "Sorry, I couldn't complete your request at this time.";
   }
 }
 
@@ -439,7 +393,6 @@ function sanitizeSalesInsightData(input: unknown): SalesInsightData | null {
     recentPeriods,
   };
 }
-
 
 /** Load today's saved insight without invoking the AI model. */
 export async function getSavedSalesInsight(): Promise<{ text?: string; error?: string }> {
@@ -724,6 +677,10 @@ export async function saveAiMessage(
   }
 
   const safeContent = typeof content === 'string' ? content.slice(0, 50000) : '';
+  if (!Array.isArray(attachments) || attachments.length > 5 ||
+      attachments.some(att => !isValidStoragePath(att?.storagePath, user.id))) {
+    throw new Error('Invalid message attachments');
+  }
 
   const { data: msgData, error: msgErr } = await supabase
     .from('ai_messages')
@@ -744,24 +701,20 @@ export async function saveAiMessage(
   const message = msgData as AiMessage;
 
   // Insert attachments if any with strict storage path & MIME validation
-  if (Array.isArray(attachments) && attachments.length > 0) {
-    const validAttachments = attachments
-      .slice(0, 5)
-      .filter((att) => isValidStoragePath(att.storagePath, user.id));
-
-    if (validAttachments.length > 0) {
-      const attachmentRows = validAttachments.map((att, idx) => ({
-        message_id: message.id,
-        file_url: att.storagePath,
-        file_mime_type: resolveAttachmentMimeType(att.fileName, att.mimeType),
-        file_name: sanitizeFileName(att.fileName),
-        position: idx,
-      }));
-
-      const { error: attErr } = await supabase.from('ai_attachments').insert(attachmentRows);
-      if (attErr) {
-        console.error('[AI Actions] attachment insert error:', attErr);
-      }
+  if (attachments.length > 0) {
+    const attachmentRows = attachments.map((att, idx) => ({
+      message_id: message.id,
+      file_url: att.storagePath,
+      file_mime_type: resolveAttachmentMimeType(att.fileName, att.mimeType),
+      file_name: sanitizeFileName(att.fileName),
+      position: idx,
+    }));
+    const { error: attErr } = await supabase.from('ai_attachments').insert(attachmentRows);
+    if (attErr) {
+      const { error: cleanupError } = await supabase.from('ai_messages')
+        .delete().eq('id', message.id).eq('chat_id', chatId);
+      console.error('[AI Actions] attachment insert failed', attErr, cleanupError);
+      throw new Error('Could not save attachments');
     }
   }
 

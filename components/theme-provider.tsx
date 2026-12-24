@@ -1,8 +1,49 @@
-"use client"
- 
+'use client';
+
 import * as React from "react"
-import { ThemeProvider as NextThemesProvider, useTheme as useNextTheme } from "next-themes"
-import { getServerSystemTheme, getSystemTheme, subscribeToSystemTheme } from "@/lib/system-theme"
+import { ThemeProvider as NextThemesProvider, useTheme as useNextTheme } from 'next-themes';
+
+type SystemTheme = 'light' | 'dark';
+
+const SYSTEM_THEME_QUERY = '(prefers-color-scheme: dark)';
+
+function getSystemTheme(): SystemTheme {
+  return window.matchMedia(SYSTEM_THEME_QUERY).matches ? 'dark' : 'light';
+}
+
+function getServerSystemTheme(): undefined {
+  return undefined;
+}
+
+function subscribeToSystemTheme(onChange: () => void): () => void {
+  const media = window.matchMedia(SYSTEM_THEME_QUERY);
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') onChange();
+  };
+
+  // Older Safari versions expose only the legacy MediaQueryList listener API.
+  if (typeof media.addEventListener === 'function') {
+    media.addEventListener('change', onChange);
+  } else {
+    media.addListener(onChange);
+  }
+
+  // Mobile browsers can miss media-query events while the page is suspended.
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('pageshow', onChange);
+  window.addEventListener('focus', onChange);
+
+  return () => {
+    if (typeof media.removeEventListener === 'function') {
+      media.removeEventListener('change', onChange);
+    } else {
+      media.removeListener(onChange);
+    }
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('pageshow', onChange);
+    window.removeEventListener('focus', onChange);
+  };
+}
 
 // Keep consumers' resolved theme in sync with the same fresh device preference
 // used to style the page, including after a suspended mobile tab resumes.

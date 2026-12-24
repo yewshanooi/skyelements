@@ -5,7 +5,7 @@ import { LogIn, ChevronsUpDown } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SettingsDialog } from "@/components/settings-dialog";
-import { useAuthModal } from "@/components/auth/AuthModalContext";
+import { useAuthModal } from "@/components/auth/provider";
 import type { UserProfile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 

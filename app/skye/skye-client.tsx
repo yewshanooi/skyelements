@@ -2,6 +2,19 @@
 
 import { setItemPinned, sortByPinned } from "@/lib/utils";
 import { useState, useSyncExternalStore, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
+import {
+  toolFailed,
+  type AiChat,
+  type AiMessageWithAttachments,
+  type AiToolResult,
+  AI_USAGE_UPDATED_EVENT,
+  DEFAULT_THINKING_EFFORT,
+  getThinkingOptions,
+  MODELS,
+  THINKING_EFFORT_PREFERENCE_KEY,
+  type ThinkingEffort,
+} from "@/lib/ai/models";
+import { ChatSession, type DisplayMessage, type PendingAttachment } from "./chat-session";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -83,18 +96,10 @@ import {
 import {
   createAiChat,
   listAiChats,
-  getAiMessages,
   saveAiMessage,
   togglePinAiChat,
   deleteAiChat,
-  generateAiResponse,
 } from "@/lib/ai/actions";
-import type {
-  AiChat,
-  AiAttachmentRef,
-  AiChatMessage,
-  AiToolResult,
-} from "@/lib/ai/types";
 import {
   isImageMimeType,
   isSupportedMimeType,
@@ -103,14 +108,6 @@ import {
   MAX_INPUT_CHARS,
 } from "@/lib/ai/context";
 import { createClient } from "@/lib/supabase/client";
-import {
-  AI_USAGE_UPDATED_EVENT,
-  DEFAULT_THINKING_EFFORT,
-  getThinkingOptions,
-  MODELS,
-  THINKING_EFFORT_PREFERENCE_KEY,
-  type ThinkingEffort,
-} from "@/lib/ai/models";
 import type { UserProfile } from "@/lib/profile";
 import { AppSidebar } from "@/components/app-sidebar";
 
@@ -226,31 +223,6 @@ const compressImage = (imgFile: File): Promise<{ blob: Blob; previewUrl: string 
   });
 };
 
-type PendingAttachment = {
-  id: string;
-  file: File;
-  fileName: string;
-  mimeType: string;
-  previewUrl: string | null;
-  state: "uploading" | "done" | "error";
-  uploadedPath?: string;
-  errorMessage?: string;
-};
-
-type DisplayAttachment = {
-  fileUrl: string | null;
-  fileName: string;
-  fileMimeType: string;
-};
-
-type DisplayMessage = {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  toolResults?: AiToolResult[];
-  attachments: DisplayAttachment[];
-};
-
 const greetings = [
   "Let's get started.",
 
@@ -336,7 +308,6 @@ function ToolResultCard({ card }: { card: NonNullable<AiToolResult['card']> }) {
     );
   }
 
-
   if (card.type === 'sale_created') {
     return (
       <div className="my-2.5 p-3 rounded-xl border border-blue-500/30 bg-blue-500/5 max-w-xl text-xs space-y-1.5">
@@ -384,12 +355,17 @@ function getAiToolMarkers(toolResults: AiToolResult[]): ToolMarkerItem[] {
   for (const tr of toolResults) {
     const rawName = (tr.toolName || ('name' in tr && typeof tr.name === 'string' ? tr.name : '')).trim();
     const lowerName = rawName.toLowerCase();
-    if (!lowerName.startsWith('ai_') || seen.has(lowerName)) continue;
-    seen.add(lowerName);
+    const failed = toolFailed(tr);
+    const key = lowerName + (failed ? '-failed' : '');
+    if (!lowerName.startsWith('ai_') || seen.has(key)) continue;
+    seen.add(key);
 
     const known = TOOL_LABELS[lowerName];
-    if (known) {
-      markers.push({ label: known.label, tooltip: known.tooltip, icon: known.icon });
+    if (failed) {
+      const label = known?.label ?? 'Tool';
+      markers.push({ label: label + ' failed', tooltip: label + ' failed', icon: X });
+    } else if (known) {
+      markers.push(known);
     } else {
       const words = rawName.replace(/^ai_/i, '').split('_');
       const verb = words[0];
@@ -423,7 +399,6 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
       console.error('Failed to copy text:', err);
     }
   };
-
 
   return (
     <div className="flex flex-col">
@@ -467,6 +442,9 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
         </div>
       )}
 
+      {msg.unsavedFor && (
+        <p className="text-sm text-destructive">Unsaved reply. Copy it before leaving this page.</p>
+      )}
       {/* Tool results if any */}
       {msg.toolResults?.map((tr, idx) => tr.card && (
         <div key={idx} className="mb-2 max-w-3xl">
@@ -868,14 +846,25 @@ export interface SkyeClientProps {
   initialThinkingEffort?: ThinkingEffort | null;
 }
 
+async function readMessages(id: string): Promise<AiMessageWithAttachments[]> {
+  const response = await fetch(`/skye/messages?chatId=${encodeURIComponent(id)}`, {
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error("Failed to load messages");
+  return response.json();
+}
+
 export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const [chats, setChats] = useState<AiChat[]>([]);
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [listFailed, setListFailed] = useState(false);
+  const [listAttempt, setListAttempt] = useState(0);
+  const [session, setSession] = useState(() => new ChatSession());
+  const [sessions] = useState(() => new Set([session]));
+  const { id: activeChatId, messages, prompt, pendingAttachments, status, error, attachmentError, needsRefresh } =
+    useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  const loading = status === "sending";
+  const loadingMessages = status === "loading";
   const [greeting, setGreeting] = useState(greetings[0]);
-  const [messages, setMessages] = useState<DisplayMessage[]>([]);
-  const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [loadingMessages, setLoadingMessages] = useState(false);
 
   // Derive active chat title directly
   const activeChat = useMemo(() => chats.find((c) => c.id === activeChatId), [chats, activeChatId]);
@@ -886,8 +875,12 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const [effort, setEffort] = useState<ThinkingEffort>(initialThinkingEffort ?? DEFAULT_THINKING_EFFORT);
 
   // Attachments
-  const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
-  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const setPrompt = useCallback((prompt: string) => session.update({ prompt }), [session]);
+  const setAttachmentError = useCallback((attachmentError: string | null) => session.update({ attachmentError }), [session]);
+  const setPendingAttachments = useCallback((change: React.SetStateAction<PendingAttachment[]>) => {
+    session.update({ pendingAttachments: typeof change === "function"
+      ? change(session.snapshot().pendingAttachments) : change });
+  }, [session]);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   // Voice dictation
@@ -897,71 +890,44 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speechBasePromptRef = useRef("");
-  const promptRef = useRef(prompt);
-  const loadingRef = useRef(loading);
-  const pendingAttachmentsRef = useRef(pendingAttachments);
   const chatScrollContainerRef = useRef<HTMLDivElement>(null);
-  const scrollToMessageIdRef = useRef<string | null>(null);
-  const animateMessageScrollRef = useRef(false);
-  const chatRevision = useRef(0);
-  const activeChatIdRef = useRef(activeChatId);
+  const activeSession = useRef(session);
   const dragCounterRef = useRef(0);
-
+  const lastScroll = useRef<{ session: ChatSession; id: string } | null>(null);
   useLayoutEffect(() => {
-    activeChatIdRef.current = activeChatId;
-    promptRef.current = prompt;
-    loadingRef.current = loading;
-    pendingAttachmentsRef.current = pendingAttachments;
-  }, [activeChatId, prompt, loading, pendingAttachments]);
+    activeSession.current = session;
+  }, [session]);
+
+  useEffect(() => () => {
+    speechRecognitionRef.current?.stop();
+    speechRecognitionRef.current = null;
+    sessions.forEach(item => item.releasePreviews());
+  }, [sessions]);
 
   useEffect(() => {
     let active = true;
+    const invalidate = () => { active = false; };
+    window.addEventListener("skyelements:chats-cleared", invalidate);
     listAiChats()
       .then((loadedChats) => {
         if (!active) return;
         setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
-        setChats(loadedChats);
+        setChats(prev => sortByPinned([...prev, ...loadedChats.filter(chat => !prev.some(c => c.id === chat.id))]));
       })
-      .catch(console.error);
-    return () => { active = false; };
-  }, []);
-
-  // A chat created by the composer already has its optimistic messages.
-  useEffect(() => {
-    if (!activeChatId || !loadingMessages) return;
-    let active = true;
-    getAiMessages(activeChatId)
-      .then((msgs) => {
-        if (!active) return;
-        const displayMsgs: DisplayMessage[] = msgs.map((m) => ({
-          id: m.id,
-          role: m.role,
-          content: m.content,
-          toolResults: m.tool_calls ?? undefined,
-          attachments: (m.attachments || []).map((a) => ({
-            fileUrl: a.signedFileUrl || a.file_url,
-            fileName: a.file_name,
-            fileMimeType: a.file_mime_type,
-          })),
-        }));
-        scrollToMessageIdRef.current =
-          displayMsgs.slice().reverse().find((msg) => msg.role === "user")?.id ?? null;
-        animateMessageScrollRef.current = false;
-        setMessages(displayMsgs);
-      })
-      .catch((err) => {
-        console.error("Failed to load AI messages:", err);
-      })
-      .finally(() => {
-        if (active) setLoadingMessages(false);
+      .catch(() => {
+        if (active) setListFailed(true);
       });
-    return () => { active = false; };
-  }, [activeChatId, loadingMessages]);
+    return () => {
+      invalidate();
+      window.removeEventListener("skyelements:chats-cleared", invalidate);
+    };
+  }, [listAttempt]);
 
   useEffect(() => {
-    const targetId = scrollToMessageIdRef.current;
     const container = chatScrollContainerRef.current;
-    if (!targetId || !container) return;
+    const targetId = messages.slice().reverse().find(m => m.role === "user")?.id;
+    if (!targetId || !container || loadingMessages) return;
+    if (lastScroll.current?.session === session && lastScroll.current.id === targetId) return;
     const target = container.querySelector(`[data-message-id="${CSS.escape(targetId)}"]`);
     if (!target) return;
 
@@ -969,67 +935,67 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
       target.getBoundingClientRect().top -
       container.getBoundingClientRect().top +
       container.scrollTop;
-    if (animateMessageScrollRef.current) {
-      container.scrollTo({ top, behavior: "smooth" });
-    } else {
-      container.scrollTop = top;
-    }
-    if (!loading) {
-      scrollToMessageIdRef.current = null;
-      animateMessageScrollRef.current = false;
-    }
-  }, [messages, loading, loadingMessages]);
+    container.scrollTo({ top, behavior: loading ? "smooth" : "instant" });
+    lastScroll.current = { session, id: targetId };
+  }, [messages, loading, loadingMessages, session]);
 
-  // --- Handlers ---
-
-  const handleNewChat = useCallback(() => {
-    scrollToMessageIdRef.current = null;
-    animateMessageScrollRef.current = false;
-    chatRevision.current++;
-    setLoadingMessages(false);
-    setActiveChatId(null);
-    setMessages([]);
-    setPrompt("");
-    setPendingAttachments([]);
-    setAttachmentError(null);
-    setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
+  const stopVoiceInput = useCallback(() => {
+    speechRecognitionRef.current?.stop();
+    speechRecognitionRef.current = null;
+    setIsListening(false);
   }, []);
 
-  // Listen for chats cleared event from settings dialog
+  const selectSession = useCallback((next: ChatSession) => {
+    stopVoiceInput();
+    dragCounterRef.current = 0;
+    setIsDraggingOver(false);
+    lastScroll.current = null;
+    sessions.add(next);
+    setSession(next);
+  }, [sessions, stopVoiceInput]);
+
+  const handleNewChat = useCallback(() => {
+    const draft = Array.from(sessions).find(item => !item.snapshot().id && item.snapshot().status === "idle");
+    selectSession(draft ?? new ChatSession());
+    setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
+  }, [sessions, selectSession]);
+
   useEffect(() => {
     const handleChatsCleared = () => {
+      setListFailed(false);
+      sessions.forEach(item => item.dispose());
+      sessions.clear();
       setChats([]);
       handleNewChat();
     };
     window.addEventListener("skyelements:chats-cleared", handleChatsCleared);
     return () => window.removeEventListener("skyelements:chats-cleared", handleChatsCleared);
-  }, [handleNewChat]);
+  }, [sessions, handleNewChat]);
 
   const handleSelectChat = useCallback((chatId: string) => {
     if (chatId === activeChatId) return;
-    scrollToMessageIdRef.current = null;
-    animateMessageScrollRef.current = false;
-    if (chatScrollContainerRef.current) {
-      chatScrollContainerRef.current.scrollTop = 0;
-    }
-    chatRevision.current++;
-    setMessages([]);
-    setLoadingMessages(true);
-    setActiveChatId(chatId);
-  }, [activeChatId]);
+    const next = Array.from(sessions).find(item => item.snapshot().id === chatId) ?? new ChatSession(chatId);
+    selectSession(next);
+    if (!next.snapshot().error || next.snapshot().needsRefresh) void next.load(readMessages);
+  }, [activeChatId, sessions, selectSession]);
 
   const handleDeleteChat = useCallback(async (chatId: string) => {
     try {
       await deleteAiChat(chatId);
       setChats((prev) => prev.filter((c) => c.id !== chatId));
       // The user may have switched chats while deletion was pending.
-      if (activeChatIdRef.current === chatId) {
+      const deleted = Array.from(sessions).find(item => item.snapshot().id === chatId);
+      if (deleted) {
+        deleted.dispose();
+        sessions.delete(deleted);
+      }
+      if (activeSession.current === deleted) {
         handleNewChat();
       }
     } catch (err) {
       console.error("Failed to delete chat:", err);
     }
-  }, [handleNewChat]);
+  }, [handleNewChat, sessions]);
 
   const handleTogglePinChat = useCallback(async (chatId: string, currentPinStatus: boolean) => {
     try {
@@ -1042,8 +1008,9 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
   // File and Attachment handling
   const processFiles = useCallback(async (rawFiles: File[]) => {
+    if (session.snapshot().status !== "idle") return;
     setAttachmentError(null);
-    const remainingSlots = MAX_ATTACHMENTS - pendingAttachmentsRef.current.length;
+    const remainingSlots = MAX_ATTACHMENTS - session.snapshot().pendingAttachments.length;
     if (remainingSlots <= 0) {
       setAttachmentError(`Maximum of ${MAX_ATTACHMENTS} attachments allowed.`);
       return;
@@ -1054,41 +1021,23 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
       setAttachmentError(`Only the first ${remainingSlots} files were added (max ${MAX_ATTACHMENTS}).`);
     }
 
-    for (const file of filesToProcess) {
+    const batch = filesToProcess.map((file): PendingAttachment => {
+      const supported = isSupportedMimeType(file.type) || isSupportedFileExtension(file.name);
+      const maxSize = isImageMimeType(file.type) ? MAX_IMAGE_SIZE : MAX_FILE_SIZE;
+      const errorMessage = !supported ? "File type not supported."
+        : file.size > maxSize ? `File exceeds ${formatBytes(maxSize)} limit.` : undefined;
+      return {
+        id: crypto.randomUUID(), file, fileName: file.name,
+        mimeType: file.type || "application/octet-stream", previewUrl: null,
+        state: errorMessage ? "error" : "uploading", errorMessage,
+      };
+    });
+    setPendingAttachments(prev => [...prev, ...batch]);
+
+    for (const { file, id: tempId, state } of batch) {
+      const stillPending = () => session.snapshot().pendingAttachments.some(a => a.id === tempId);
+      if (state === "error" || !stillPending()) continue;
       const isImg = isImageMimeType(file.type);
-      const isSupported = isSupportedMimeType(file.type) || isSupportedFileExtension(file.name);
-
-      if (!isSupported) {
-        const errorItem: PendingAttachment = {
-          id: `err-${Date.now()}-${Math.random()}`,
-          file,
-          fileName: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          previewUrl: null,
-          state: "error",
-          errorMessage: "File type not supported.",
-        };
-        setPendingAttachments((prev) => [...prev, errorItem]);
-        continue;
-      }
-
-      const maxSize = isImg ? MAX_IMAGE_SIZE : MAX_FILE_SIZE;
-
-      if (file.size > maxSize) {
-        const errorItem: PendingAttachment = {
-          id: `err-${Date.now()}-${Math.random()}`,
-          file,
-          fileName: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          previewUrl: null,
-          state: "error",
-          errorMessage: `File exceeds ${formatBytes(maxSize)} limit.`,
-        };
-        setPendingAttachments((prev) => [...prev, errorItem]);
-        continue;
-      }
-
-      const tempId = `temp-${Date.now()}-${Math.random()}`;
       let previewUrl: string | null = null;
       let uploadFile = file;
 
@@ -1113,7 +1062,11 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         state: "uploading",
       };
 
-      setPendingAttachments((prev) => [...prev, newAtt]);
+      if (!stillPending()) {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        continue;
+      }
+      setPendingAttachments(prev => prev.map(a => a.id === tempId ? newAtt : a));
 
       try {
         const supabase = createClient();
@@ -1151,7 +1104,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
         );
       }
     }
-  }, [user.id]);
+  }, [user.id, session, setPendingAttachments, setAttachmentError]);
 
   const handleAttachmentSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -1161,6 +1114,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   };
 
   const handleRemoveAttachment = (id: string) => {
+    setAttachmentError(null);
     setPendingAttachments((prev) => {
       const att = prev.find((a) => a.id === id);
       if (att?.previewUrl) {
@@ -1179,17 +1133,11 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   };
 
   // Voice dictation handlers
-  const stopVoiceInput = useCallback(() => {
-    speechRecognitionRef.current?.stop();
-    speechRecognitionRef.current = null;
-    setIsListening(false);
-  }, []);
-
   const handleToggleVoiceInput = useCallback(() => {
     const speechWindow = window as SpeechRecognitionWindow;
     const SpeechRecognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
 
-    if (!SpeechRecognition || loadingRef.current) return;
+    if (!SpeechRecognition || session.snapshot().status !== "idle") return;
 
     if (isListening) {
       stopVoiceInput();
@@ -1197,7 +1145,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     }
 
     const recognition = new SpeechRecognition();
-    speechBasePromptRef.current = promptRef.current.trim();
+    speechBasePromptRef.current = session.snapshot().prompt.trim();
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = window.navigator.language || "en-US";
@@ -1239,7 +1187,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     } catch {
       speechRecognitionRef.current = null;
     }
-  }, [isListening, stopVoiceInput]);
+  }, [isListening, stopVoiceInput, session, setPrompt]);
 
   // Drag and drop handlers (Matching previous Chats implementation with counter to prevent flicker)
   const handleDragEnter = useCallback((e: React.DragEvent<HTMLDivElement>) => {
@@ -1281,7 +1229,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   }, [loading, processFiles]);
 
   const handlePaste = useCallback(async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    if (loadingRef.current) return;
+    if (session.snapshot().status !== "idle") return;
 
     const clipboardImageFiles = Array.from(e.clipboardData.items)
       .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
@@ -1296,124 +1244,38 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
     e.preventDefault();
     await processFiles(imageFiles);
-  }, [processFiles]);
+  }, [processFiles, session]);
 
-  // Send message
-  const handleSend = async () => {
-    const textToSend = prompt.trim();
-    if (!textToSend && pendingAttachments.length === 0) return;
-    if (loading || loadingMessages) return;
-    const revision = chatRevision.current;
-
+  const handleSend = () => {
     stopVoiceInput();
-
-    const readyAttachments = pendingAttachments.filter((a) => a.state === "done");
-    if (pendingAttachments.some((a) => a.state === "uploading")) {
-      setAttachmentError("Please wait for files to finish uploading.");
-      return;
-    }
-
-    setPrompt("");
-    setPendingAttachments([]);
-    setAttachmentError(null);
-    setLoading(true);
-
-    try {
-      let chatId = activeChatId;
-      if (!chatId) {
-        const title = textToSend.slice(0, 36) || "New chat";
-        const newChat = await createAiChat(title, selectedModel);
-        chatId = newChat.id;
-        if (revision === chatRevision.current) setActiveChatId(chatId);
-        setChats((prev) => sortByPinned([newChat, ...prev]));
-      }
-
-      // Build attachment refs
-      const attachmentRefs: AiAttachmentRef[] = readyAttachments.map((a) => ({
-        storagePath: a.uploadedPath!,
-        fileName: a.fileName,
-        mimeType: a.mimeType,
-      }));
-
-      const displayAttachments: DisplayAttachment[] = readyAttachments.map((a) => ({
-        fileUrl: a.previewUrl || "",
-        fileName: a.fileName,
-        fileMimeType: a.mimeType,
-      }));
-
-      // Optimistic user message
-      const optimisticUserMsg: DisplayMessage = {
-        id: `opt-${Date.now()}`,
-        role: 'user',
-        content: textToSend,
-        attachments: displayAttachments,
-      };
-
-      if (revision === chatRevision.current) {
-        scrollToMessageIdRef.current = optimisticUserMsg.id;
-        animateMessageScrollRef.current = true;
-        setMessages((prev) => [...prev, optimisticUserMsg]);
-      }
-
-      // Save user message in DB
-      await saveAiMessage(chatId, 'user', textToSend, undefined, attachmentRefs);
-
-      // Build history for backend AI call
-      const history: AiChatMessage[] = messages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
-
-      // Generate AI response
-      const aiResponse = await generateAiResponse(
-        textToSend,
-        selectedModel,
-        history,
-        attachmentRefs,
-        effort
-      ).finally(() => {
-        window.dispatchEvent(new Event(AI_USAGE_UPDATED_EVENT));
-      });
-
-      // Save AI message to DB
-      await saveAiMessage(
-        chatId,
-        'assistant',
-        aiResponse.text,
-        aiResponse.toolResults,
-        []
-      );
-
-      const assistantDisplayMsg: DisplayMessage = {
-        id: `ai-${Date.now()}`,
-        role: 'assistant',
-        content: aiResponse.text,
-        toolResults: aiResponse.toolResults,
-        attachments: [],
-      };
-
-      if (revision === chatRevision.current) setMessages((prev) => [...prev, assistantDisplayMsg]);
-    } catch (err) {
-      console.error('Error during AI chat execution:', err);
-      if (revision !== chatRevision.current) return;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          role: 'assistant',
-          content: "Sorry, I ran into an error while processing your request. Please try again.",
-          attachments: [],
-        },
-      ]);
-    } finally {
-      setLoading(false);
-    }
+    void session.send({
+      create: createAiChat,
+      created: chat => setChats(prev => sortByPinned([chat, ...prev.filter(c => c.id !== chat.id)])),
+      save: (id, text, files) => saveAiMessage(id, "user", text, undefined, files),
+      async reply(chatId, messageId, model, effort) {
+        try {
+          const response = await fetch("/skye/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chatId, messageId, model, effort,
+              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            }),
+            signal: AbortSignal.timeout(180000),
+          });
+          if (!response.ok) throw new Error("Skye reply failed");
+          return await response.json();
+        } finally {
+          window.dispatchEvent(new Event(AI_USAGE_UPDATED_EVENT));
+        }
+      },
+    }, selectedModel, effort);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (loadingRef.current || pendingAttachmentsRef.current.some(a => a.state === "error")) return;
+      if (session.snapshot().status !== "idle" || session.snapshot().pendingAttachments.some(a => a.state === "error")) return;
       handleSend();
     }
   };
@@ -1433,12 +1295,17 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     }
   }, []);
 
-  const inputArea = (
+  const inputArea = needsRefresh && !loadingMessages ? (
+    <div role="alert" className="flex items-center justify-center gap-3 text-sm">
+      {error}
+      <Button variant="outline" onClick={() => void session.load(readMessages)}>Refresh</Button>
+    </div>
+  ) : (
     <InputArea
       prompt={prompt}
       loading={loading || loadingMessages}
       pendingAttachments={pendingAttachments}
-      attachmentError={attachmentError}
+      attachmentError={error ?? attachmentError}
       selectedModelInfo={selectedModelInfo}
       setSelectedModel={setSelectedModel}
       effort={effort}
@@ -1493,9 +1360,23 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
             </div>
           </header>
 
+          {listFailed && (
+            <div role="alert" className="flex items-center justify-center gap-3 text-sm">
+              Couldn’t load the chat list.
+              <Button variant="outline" onClick={() => {
+                setListFailed(false);
+                setListAttempt(attempt => attempt + 1);
+              }}>Retry</Button>
+            </div>
+          )}
           {/* Main Chat View */}
           <div className="flex-1 overflow-hidden h-[calc(100%-3rem)]">
-            {isEmptyState ? (
+            {status === "failed" ? (
+              <div role="alert" className="flex h-full items-center justify-center gap-3">
+                Couldn’t load this conversation.
+                <Button variant="outline" onClick={() => void session.load(readMessages)}>Retry</Button>
+              </div>
+            ) : isEmptyState ? (
               /* Empty state matching previous centered Chats UI */
               <div className="h-full overflow-y-auto scrollbar-thin flex items-center justify-center px-5 sm:px-6 md:px-8 py-6 sm:py-8 pb-[10%] scrollbar-gutter-stable">
                 <div className="w-full max-w-3xl mx-auto sm:px-4">
@@ -1542,7 +1423,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
                                     <SearchIcon />
                                   </MarkerIcon>
                                   <MarkerContent>
-                                    Explored {msg.attachments.length} {msg.attachments.length === 1 ? 'file' : 'files'}
+                                    Attached {msg.attachments.length} {msg.attachments.length === 1 ? 'file' : 'files'}
                                   </MarkerContent>
                                 </Marker>
                               )}

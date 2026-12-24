@@ -1,10 +1,7 @@
 import { Type, type FunctionDeclaration } from '@google/genai';
-import { executeSalesMetricsQuery } from '@/sales/services/salesAnalyticsEngine';
-import type { QuerySalesMetricsArgs } from '@/sales/types/ai';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AiToolResult } from './types';
-import { isValidUuid } from './context';
+import { executeSalesMetricsQuery } from '@/app/sales/lib/analytics';
 import {
+  type QuerySalesMetricsArgs,
   DEFAULT_OPTION_COLOR,
   MAX_OPTION_NAME_LENGTH,
   OPTION_TYPES,
@@ -12,12 +9,15 @@ import {
   isOptionType,
   isValidOptionColor,
   type OptionType,
-} from '@/sales/lib/optionTypes';
+} from '@/app/sales/types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AiToolResult } from './models';
+import { isValidUuid } from './context';
 import {
   groupOptionNames,
   loadUserSalesOptions,
   matchOptionName,
-} from '@/sales/lib/optionLookup';
+} from '@/app/sales/lib/options';
 
 const OPTION_COLOR_NAMES = [
   'default', 'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red',
@@ -35,10 +35,12 @@ export const AI_TOOLS: FunctionDeclaration[] = [
   {
     name: 'ai_list_notes',
     description:
-      'List all notes belonging to the current user. Returns note IDs, titles, whether they are pinned, and last updated dates. Use this whenever the user asks what notes they have, asks to see their notes, or to identify which note to read or edit.',
+      'List up to 30 notes per page, pinned first. Use offset to fetch later pages. Returns note IDs, titles, whether they are pinned, and last updated dates. Use this whenever the user asks what notes they have, asks to see their notes, or to identify which note to read or edit.',
     parameters: {
       type: Type.OBJECT,
-      properties: {},
+      properties: {
+        offset: { type: Type.INTEGER, description: 'Number of notes to skip, default 0.' },
+      },
     },
   },
   {
@@ -212,6 +214,7 @@ export const AI_TOOLS: FunctionDeclaration[] = [
           type: Type.STRING,
           description: 'Optional filter by store (one of the user\'s saved Store options).',
         },
+        order_status: { type: Type.STRING, description: 'Exact saved order status.' },
         limit: {
           type: Type.NUMBER,
           description: 'Number of orders to retrieve (default: 10, max: 25).',
@@ -227,6 +230,7 @@ export const AI_TOOLS: FunctionDeclaration[] = [
       type: Type.OBJECT,
       properties: {
         item: { type: Type.STRING, description: 'Name of the item sold.' },
+        date: { type: Type.STRING, description: 'Order date YYYY-MM-DD, defaults to today.' },
         quantity: { type: Type.NUMBER, description: 'Quantity sold (default 1).' },
         subtotal: { type: Type.NUMBER, description: 'Total selling price.' },
         cost: { type: Type.NUMBER, description: 'Total item cost (default 0).' },
@@ -303,19 +307,23 @@ export async function executeAiTool(
   toolName: string,
   args: Record<string, unknown>,
   supabase: SupabaseClient,
-  userId: string
+  userId: string,
+  today: string,
 ): Promise<AiToolResult> {
   try {
     switch (toolName) {
       // --- Notes Handlers ---
       case 'ai_list_notes': {
-        const { data, error } = await supabase
+        const offset = typeof args.offset === 'number' && Number.isSafeInteger(args.offset)
+          ? Math.max(0, args.offset) : 0;
+        const { data, error, count } = await supabase
           .from('notes')
-          .select('id, title, is_pinned, created_at, updated_at')
+          .select('id, title, is_pinned, created_at, updated_at', { count: 'exact' })
           .eq('user_id', userId)
           .order('is_pinned', { ascending: false })
           .order('updated_at', { ascending: false })
-          .limit(30);
+          .order('id')
+          .range(offset, offset + 29);
 
         if (error) {
           return { toolName, output: { error: `Database error: ${error.message}` } };
@@ -325,7 +333,8 @@ export async function executeAiTool(
         return {
           toolName,
           output: {
-            total_notes: notes.length,
+            total_notes: count ?? notes.length,
+            next_offset: count && offset + notes.length < count ? offset + notes.length : null,
             notes: notes.map((n) => ({
               id: n.id,
               title: n.title || 'Untitled',
@@ -335,7 +344,7 @@ export async function executeAiTool(
           },
           card: {
             type: 'notes_list',
-            title: `Your Notes (${notes.length})`,
+            title: `Your Notes (${count ?? notes.length})`,
             data: notes,
           },
         };
@@ -353,12 +362,23 @@ export async function executeAiTool(
           }
           query = query.eq('id', noteId);
         } else if (search) {
-          query = query.ilike('title', `%${search}%`);
+          const literal = search.replace(/[\\%_]/g, '\\$&');
+          query = query.ilike('title', `%${literal}%`);
         } else {
           return { toolName, output: { error: 'Please provide either note_id or search query.' } };
         }
 
-        const { data, error } = await query.limit(1).maybeSingle();
+        const { data: matches, error } = await query.order('updated_at', { ascending: false }).limit(6);
+        if (matches && matches.length > 1) {
+          return {
+            toolName,
+            output: {
+              error: 'Multiple notes match. Ask which one the user means before editing.',
+              matches: matches.map(({ id, title, updated_at }) => ({ id, title, updated_at })),
+            },
+          };
+        }
+        const data = matches?.[0];
 
         if (error) {
           return { toolName, output: { error: error.message } };
@@ -379,10 +399,13 @@ export async function executeAiTool(
       }
 
       case 'ai_create_note': {
+        if (typeof args.content !== 'string' || args.content.length > 50000) {
+          return { toolName, output: { error: 'Provide note content up to 50,000 characters.' } };
+        }
         const title = typeof args.title === 'string' && args.title.trim()
           ? args.title.trim().slice(0, 255)
           : 'Untitled';
-        const content = typeof args.content === 'string' ? args.content.slice(0, 50000) : '';
+        const content = args.content;
 
         const { data, error } = await supabase
           .from('notes')
@@ -427,7 +450,13 @@ export async function executeAiTool(
           updates.title = args.title.trim().slice(0, 255);
         }
         if (typeof args.content === 'string') {
-          updates.content = args.content.slice(0, 50000);
+          if (args.content.length > 50000) {
+            return { toolName, output: { error: 'Content exceeds 50,000 characters. No changes made.' } };
+          }
+          updates.content = args.content;
+        }
+        if (!('title' in updates) && !('content' in updates)) {
+          return { toolName, output: { error: 'No title or content change supplied.' } };
         }
 
         const { data, error } = await supabase
@@ -492,6 +521,10 @@ export async function executeAiTool(
           query = query.ilike('marketplace', `%${sanitizedMarketplace}%`);
         }
 
+        if (typeof args.order_status === 'string' && args.order_status.trim()) {
+          query = query.eq('order_status', args.order_status.trim());
+        }
+
         const { data, error } = await query;
         if (error) {
           return { toolName, output: { error: `Failed to search orders: ${error.message}` } };
@@ -508,12 +541,18 @@ export async function executeAiTool(
       }
 
       case 'ai_create_sale': {
-        const item = String(args.item || 'Item').trim().slice(0, 200) || 'Item';
-        const quantity = Math.max(1, Math.min(1000000, Math.round(Number(args.quantity) || 1)));
-        const rawSubtotal = Number(args.subtotal) || 0;
-        const subtotal = Math.max(0, Math.min(10000000, Number.isFinite(rawSubtotal) ? rawSubtotal : 0));
-        const rawCost = Number(args.cost) || 0;
-        const cost = Math.max(0, Math.min(10000000, Number.isFinite(rawCost) ? rawCost : 0));
+        const item = typeof args.item === 'string' ? args.item.trim() : '';
+        const { quantity = 1, subtotal, cost = 0, date = today } = args;
+        if (!item || item.length > 200 ||
+            typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000000 ||
+            typeof subtotal !== 'number' || !Number.isFinite(subtotal) || subtotal < 0 || subtotal > 10000000 ||
+            typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0 || cost > 10000000) {
+          return { toolName, output: { error: 'Invalid item, quantity, subtotal or cost. No sale recorded.' } };
+        }
+        if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+            !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+          return { toolName, output: { error: 'Invalid order date. Use YYYY-MM-DD. No sale recorded.' } };
+        }
         const customer = String(args.customer || '').trim().slice(0, 200);
         const notes = String(args.notes || '').trim().slice(0, 2000);
 
@@ -577,7 +616,7 @@ export async function executeAiTool(
             order_status,
             payment_status,
             notes,
-            date: new Date().toISOString().split('T')[0],
+            date,
           })
           .select()
           .single();

@@ -26,10 +26,10 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { useBodyScrollLock } from "@/lib/hooks/use-body-scroll-lock";
 import { UserNav } from "@/components/user-nav";
 import { SettingsDialog } from "@/components/settings-dialog";
-import { useAuthModal } from "@/components/auth/AuthModalContext";
+import { useAuthModal } from "@/components/auth/provider";
 
 export function NavigationBar() {
   const { user: currentUser, signOut } = useAuthModal()
@@ -160,8 +160,9 @@ export function NavigationBar() {
           <Image 
             src="/logo/skyelements.png" 
             alt="SkyElements Logo" 
-            width={160} 
+            width={239}
             height={55}
+            className="h-auto w-[160px]"
             priority
           />
         </Link>
