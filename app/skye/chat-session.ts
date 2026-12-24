@@ -5,6 +5,7 @@ import type {
   AiToolResult,
   ThinkingEffort,
 } from "@/lib/ai/models";
+import { pickSpinnerVerb } from "./spinner-verbs";
 
 export type PendingAttachment = {
   id: string;
@@ -40,6 +41,7 @@ type ChatState = {
   error: string | null;
   attachmentError: string | null;
   needsRefresh: boolean;
+  spinnerVerb: string;
   status: "idle" | "loading" | "failed" | "sending";
 };
 
@@ -61,7 +63,7 @@ export class ChatSession {
   constructor(id: string | null = null) {
     this.state = {
       id, messages: [], prompt: "", pendingAttachments: [], error: null,
-      attachmentError: null, needsRefresh: false, status: "idle",
+      attachmentError: null, needsRefresh: false, status: "idle", spinnerVerb: "",
     };
   }
 
@@ -139,6 +141,7 @@ export class ChatSession {
     };
     this.update({
       status: "sending", messages: [...messages, userMessage],
+      spinnerVerb: pickSpinnerVerb(text, messages),
       prompt: "", pendingAttachments: [], error: null, attachmentError: null,
     });
     let saved = false;

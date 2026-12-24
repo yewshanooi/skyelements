@@ -10,6 +10,7 @@ import {
   normalizeThinkingEffort,
   type ThinkingEffort,
   runToolTurn,
+  hasUsableResponse,
   type AiChat,
   type AiChatMessage,
   type AiMessage,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/ai/models';
 import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { CapacityError, createGeneration } from './capacity';
 import { AI_TOOLS, executeAiTool } from './tools';
 import { loadUserSalesOptions } from '@/app/sales/lib/options';
 import {
@@ -69,7 +71,7 @@ let _aiClient: GoogleGenAI | null = null;
 function getAIClient(): GoogleGenAI {
   const key = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
   if (!key) throw new Error('GOOGLE_API_KEY is not configured in environment variables');
-  if (!_aiClient) _aiClient = new GoogleGenAI({ apiKey: key });
+  if (!_aiClient) _aiClient = new GoogleGenAI({ apiKey: key, httpOptions: { retryOptions: { attempts: 1 } } });
   return _aiClient;
 }
 
@@ -82,12 +84,17 @@ class AiDailyLimitError extends Error {
 }
 
 class AiUsageUnavailableError extends Error {}
+class DuplicateTurnError extends Error {}
 
-async function reserveAiRequest(userId: string, model: string) {
+async function reserveAiRequest(id: string, userId: string, model: string,
+  messageId: string | null = null, phase: 'initial' | 'followup' = 'initial') {
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc('reserve_ai_daily_request', {
+  const { data, error } = await admin.rpc('reserve_ai_turn', {
+    p_id: id,
     p_model_id: model,
     p_user_id: userId,
+    p_message_id: messageId,
+    p_followup: phase === 'followup',
   });
   if (error) {
     console.error('[AI Actions] Failed to reserve daily AI usage:', error);
@@ -100,10 +107,30 @@ async function reserveAiRequest(userId: string, model: string) {
     throw new AiUsageUnavailableError();
   }
   if (!reservation.allowed) {
+    if (reservation.reason === 'duplicate') throw new DuplicateTurnError('Chat turn already claimed');
     if (reservation.reason === 'user_limit' || reservation.reason === 'global_limit') {
       throw new AiDailyLimitError(reservation.reason);
     }
     throw new AiUsageUnavailableError();
+  }
+}
+
+function generationFor(id: string, userId: string, model: string, messageId: string | null) {
+  const admin = createAdminClient();
+  return createGeneration(getAIClient(), (name, args) => admin.rpc(name, args), id,
+    () => reserveAiRequest(id, userId, model, messageId, 'followup'));
+}
+
+async function finishAiRequest(id: string, charge: boolean) {
+  // Safe to retry after an ambiguous RPC failure. Never discard a valid answer.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { error } = await createAdminClient().rpc('finish_ai_turn', { p_id: id, p_charge: charge });
+      if (!error) return;
+      throw error;
+    } catch (error) {
+      if (attempt) console.error('[AI Actions] Failed to finalize usage:', error);
+    }
   }
 }
 
@@ -134,7 +161,11 @@ export async function getAiDailyUsage(): Promise<AiDailyUsage | null> {
       if (
         typeof counts.user_count === 'number' && Number.isInteger(counts.user_count) && counts.user_count >= 0
       ) {
-        usage[modelId] = { userCount: counts.user_count };
+        usage[modelId] = {
+          userCount: counts.user_count,
+          userLimit: typeof counts.user_limit === 'number' && Number.isInteger(counts.user_limit) && counts.user_limit > 0
+            ? counts.user_limit : AI_DAILY_REQUEST_LIMITS[modelId].user,
+        };
       }
     }
     return usage;
@@ -174,11 +205,15 @@ export async function replyToAiMessage(
     .sort((a, b) => a.position - b.position)
     .map(a => ({ storagePath: a.file_url, fileName: a.file_name, mimeType: a.file_mime_type }));
   const result = await generateAiResponse(
-    current.content, model, previous.reverse().map(({ role, content, attachments }) => ({
+    current.id, current.content, model, previous.reverse().map(({ role, content, attachments }) => ({
       role, content: content || (attachments.length ? '[User sent attachments]' : ''),
     })),
     attachments, effort, getChatDate(timeZone), { supabase, user },
-  );
+  ).catch(error => {
+    if (error instanceof DuplicateTurnError) return null;
+    throw error;
+  });
+  if (!result) return null;
   try {
     const saved = await saveAiMessage(chatId, 'assistant', result.text, result.toolResults);
     return { ...result, id: saved.id };
@@ -189,6 +224,7 @@ export async function replyToAiMessage(
 }
 
 async function generateAiResponse(
+  messageId: string,
   prompt: string,
   model: string,
   history: AiChatMessage[],
@@ -246,7 +282,7 @@ async function generateAiResponse(
     }
   }
 
-  const ai = getAIClient();
+  if (!sanitizedPrompt.trim() && !files.length) return { text: 'Please enter a message or attach a file.' };
 
   // 4. Assemble Gemini contents array
   const contents: Content[] = optimizedHistory.filter(msg => msg.content.trim()).map(msg => ({
@@ -285,9 +321,12 @@ async function generateAiResponse(
   const systemInstruction = buildAiSystemInstruction(displayName, customInstruction, salesOptions, today);
   const thinkingConfig = buildThinkingConfig(model, effort);
 
-  return runToolTurn(
+  const id = crypto.randomUUID();
+  const generation = generationFor(id, user.id, model, messageId);
+  let reserved = false;
+  const result = await runToolTurn(
     contents,
-    () => ai.models.generateContent({
+    () => generation.generate({
       model,
       contents,
       config: {
@@ -296,13 +335,21 @@ async function generateAiResponse(
         tools: [{ functionDeclarations: AI_TOOLS }],
       },
     }),
-    () => reserveAiRequest(user.id, model),
+    async phase => {
+      await reserveAiRequest(id, user.id, model, messageId, phase);
+      reserved = true;
+    },
     (name, args) => executeAiTool(name, args, supabase, user.id, today),
     explainGenerationError,
   );
+  if (reserved) await finishAiRequest(id, result.success || generation.rejectedInput);
+  return { text: result.text, toolResults: result.toolResults };
 }
 
 function explainGenerationError(error: unknown) {
+  // Only the request that claimed the message may persist a reply.
+  if (error instanceof DuplicateTurnError) throw error;
+  if (error instanceof CapacityError) return error.message;
   if (error instanceof AiDailyLimitError) return getAiLimitMessage(error.reason);
   if (error instanceof AiUsageUnavailableError) {
     return 'Daily usage limits could not be checked. Skye is temporarily unavailable.';
@@ -427,6 +474,10 @@ export async function generateSalesInsight(
   if (!data) return { error: 'Could not prepare the selected sales data for an insight.' };
 
   const model = 'gemini-3.5-flash-lite';
+  const id = crypto.randomUUID();
+  let reserved = false;
+  let success = false;
+  let generation: ReturnType<typeof generationFor> | undefined;
   try {
     const { supabase, user } = await getAuthenticatedClient();
     const insightDate = getPacificCalendarDate();
@@ -448,9 +499,10 @@ export async function generateSalesInsight(
       }
     }
 
-    const ai = getAIClient();
-    await reserveAiRequest(user.id, model);
-    const response = await ai.models.generateContent({
+    generation = generationFor(id, user.id, model, null);
+    await reserveAiRequest(id, user.id, model);
+    reserved = true;
+    const response = await generation.generate({
       model,
       contents: [{
         role: 'user',
@@ -463,7 +515,7 @@ export async function generateSalesInsight(
       },
     });
 
-    const text = response.text?.trim();
+    const text = hasUsableResponse(response) && response.text?.trim();
     if (!text) return { error: 'The AI did not return an insight. Please try again.' };
 
     const summary = text.slice(0, 900);
@@ -480,13 +532,15 @@ export async function generateSalesInsight(
       return { error: 'The insight was generated but could not be saved. Please try again.' };
     }
 
+    success = true;
     return { text: summary, cached: false };
   } catch (error) {
+    if (error instanceof CapacityError) return { error: error.message };
     if (error instanceof AiDailyLimitError) {
       return { error: getAiLimitMessage(error.reason).replace(/\*\*/g, '') };
     }
     if (error instanceof AiUsageUnavailableError) {
-      return { error: 'AI insights are temporarily unavailable because usage limits could not be checked.' };
+      return { error: 'Sales insights are temporarily unavailable because usage limits could not be checked.' };
     }
     console.error('[AI Actions] Error generating sales insight:', error);
     const status = getErrorStatus(error);
@@ -497,6 +551,8 @@ export async function generateSalesInsight(
       return { error: 'The AI service is temporarily unavailable. Please try again shortly.' };
     }
     return { error: 'Could not generate an AI insight right now. Please try again.' };
+  } finally {
+    if (reserved) await finishAiRequest(id, success || !!generation?.rejectedInput);
   }
 }
 

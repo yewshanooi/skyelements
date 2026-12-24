@@ -222,8 +222,13 @@ export function SettingsDialog({
 
     let isActive = true
     let isRefreshing = false
+    let refreshPending = false
     const refreshUsage = async () => {
-      if (isRefreshing) return
+      if (isRefreshing) {
+        refreshPending = true
+        return
+      }
+      refreshPending = false
       isRefreshing = true
       try {
         const usage = await apiGetAiDailyUsage()
@@ -232,6 +237,7 @@ export function SettingsDialog({
         console.error("Failed to refresh Skye usage:", error)
       } finally {
         isRefreshing = false
+        if (isActive && refreshPending) void refreshUsage()
       }
     }
 
@@ -241,7 +247,10 @@ export function SettingsDialog({
     let resetAt = getNextPacificMidnight(new Date())
     const updateResetCountdown = () => {
       const now = new Date()
-      if (now.getTime() >= resetAt) resetAt = getNextPacificMidnight(now)
+      if (now.getTime() >= resetAt) {
+        resetAt = getNextPacificMidnight(now)
+        void refreshUsage()
+      }
       setResetCountdown(formatResetCountdown(resetAt, now.getTime()))
     }
     updateResetCountdown()
@@ -651,12 +660,12 @@ export function SettingsDialog({
         <>
           <SettingsSection
             title="Daily limits"
-            description="Your AI usage limit for Skye. Tool-using responses uses more requests."
+            description="Your AI usage limit for Skye & Sales Insights. Tool-using responses uses more requests."
           >
-            {Object.entries(AI_DAILY_REQUEST_LIMITS).map(([modelId, { label, user }]) => {
+            {Object.entries(AI_DAILY_REQUEST_LIMITS).map(([modelId, { label }]) => {
               const usage = aiDailyUsage?.[modelId as AiModelId]
               const percentUsed = usage
-                ? Math.min(100, Math.round((usage.userCount / user) * 100))
+                ? Math.min(100, Math.round((usage.userCount / usage.userLimit) * 100))
                 : null
               return (
                 <SettingsRow

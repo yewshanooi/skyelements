@@ -860,7 +860,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   const [listAttempt, setListAttempt] = useState(0);
   const [session, setSession] = useState(() => new ChatSession());
   const [sessions] = useState(() => new Set([session]));
-  const { id: activeChatId, messages, prompt, pendingAttachments, status, error, attachmentError, needsRefresh } =
+  const { id: activeChatId, messages, prompt, pendingAttachments, status, spinnerVerb, error, attachmentError, needsRefresh } =
     useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const loading = status === "sending";
   const loadingMessages = status === "loading";
@@ -1446,7 +1446,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
                             <MarkerIcon>
                               <Spinner />
                             </MarkerIcon>
-                            <MarkerContent className="shimmer">Thinking...</MarkerContent>
+                            <MarkerContent className="shimmer">{spinnerVerb}...</MarkerContent>
                           </Marker>
                         )}
                       </>

@@ -29,6 +29,7 @@ export async function POST(request: Request) {
   }
   try {
     const result = await replyToAiMessage(body.chatId, body.messageId, body.model, body.effort, body.timeZone);
+    if (!result) return new Response(null, { status: 409 });
     return Response.json(result);
   } catch (error) {
     console.error("Skye reply failed", error);
