@@ -27,6 +27,8 @@ AS $$
     ON u.user_id = auth.uid() AND u.model_id = l.model_id
     AND u.usage_date = (now() AT TIME ZONE 'America/Los_Angeles')::date
 $$;
+REVOKE ALL ON FUNCTION public.get_ai_daily_usage() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_ai_daily_usage() TO authenticated;
 
 ALTER TABLE public.ai_global_daily_usage ADD COLUMN cooldown_until timestamptz;
 CREATE TABLE public.ai_request_events (
@@ -43,13 +45,19 @@ CREATE TABLE public.ai_usage_reservations (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   model_id text NOT NULL,
-  message_id uuid UNIQUE REFERENCES public.ai_messages(id) ON DELETE CASCADE,
+  -- A deleted chat must not erase a pending charge or become an insight.
+  is_chat boolean NOT NULL,
+  message_id uuid UNIQUE REFERENCES public.ai_messages(id) ON DELETE SET NULL,
   usage_date date NOT NULL,
+  dispatched_at timestamptz,
   expires_at timestamptz,
-  held boolean NOT NULL DEFAULT true
+  held boolean NOT NULL DEFAULT true,
+  CHECK (is_chat OR message_id IS NULL)
 );
 CREATE INDEX ai_pending_usage ON public.ai_usage_reservations(user_id, model_id, usage_date, expires_at)
   WHERE expires_at IS NOT NULL;
+CREATE INDEX ai_detached_usage ON public.ai_usage_reservations(model_id)
+  WHERE message_id IS NULL;
 ALTER TABLE public.ai_usage_reservations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ai_usage_reservations FROM PUBLIC, anon, authenticated, service_role;
 
@@ -82,9 +90,17 @@ BEGIN
   SELECT CASE WHEN usage_date = today THEN request_count ELSE 0 END INTO shared_used
     FROM public.ai_global_daily_usage WHERE model_id = p_model_id;
 
+  -- A message deleted after settlement leaves a detached claim. Reclaim it
+  -- here, along with abandoned insights, without dropping pending charges.
+  DELETE FROM public.ai_usage_reservations
+    WHERE model_id = p_model_id AND message_id IS NULL
+      AND (expires_at IS NULL OR (expires_at <= clock_timestamp()
+        AND (dispatched_at IS NULL OR usage_date < today)));
+
   IF p_followup THEN
     IF NOT EXISTS (SELECT 1 FROM public.ai_usage_reservations
       WHERE id = p_id AND message_id IS NOT DISTINCT FROM p_message_id AND user_id = p_user_id
+        AND is_chat = (p_message_id IS NOT NULL) AND dispatched_at IS NOT NULL
         AND model_id = p_model_id AND expires_at > clock_timestamp()) THEN
       RAISE EXCEPTION 'Missing active chat reservation';
     END IF;
@@ -100,9 +116,11 @@ BEGIN
     END IF;
     SELECT request_count INTO used FROM public.ai_user_daily_usage
       WHERE user_id = p_user_id AND model_id = p_model_id AND usage_date = today;
+    -- Expiry releases unused slots. Once sent, keep the personal slot until
+    -- settlement or the Pacific reset, even if the provider responds late.
     SELECT count(*) INTO pending FROM public.ai_usage_reservations
       WHERE user_id = p_user_id AND model_id = p_model_id AND usage_date = today
-        AND expires_at > clock_timestamp();
+        AND expires_at IS NOT NULL AND (dispatched_at IS NOT NULL OR expires_at > clock_timestamp());
     IF coalesce(used, 0) + pending >= personal_limit THEN
       RETURN jsonb_build_object('allowed', false, 'reason', 'user_limit');
     END IF;
@@ -116,8 +134,9 @@ BEGIN
     RETURN jsonb_build_object('allowed', false, 'reason', 'global_limit');
   END IF;
   IF NOT p_followup THEN
-    INSERT INTO public.ai_usage_reservations (id,user_id,model_id,message_id,usage_date,expires_at)
-      VALUES (p_id, p_user_id, p_model_id, p_message_id, today, clock_timestamp() + interval '5 minutes')
+    INSERT INTO public.ai_usage_reservations (id, user_id, model_id, is_chat, message_id, usage_date, expires_at)
+      VALUES (p_id, p_user_id, p_model_id, p_message_id IS NOT NULL, p_message_id,
+        today, clock_timestamp() + interval '5 minutes')
       ON CONFLICT DO NOTHING;
     IF NOT FOUND THEN
       RETURN jsonb_build_object('allowed', false, 'reason', 'duplicate');
@@ -145,19 +164,21 @@ BEGIN
     WHERE id = p_id AND expires_at IS NOT NULL FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
 
-  IF p_charge AND turn.expires_at > clock_timestamp()
-     AND turn.usage_date = (clock_timestamp() AT TIME ZONE 'America/Los_Angeles')::date THEN
+  -- Charge the reserved day only. A late completion must never replace a
+  -- newer day's counter, and a hold that never dispatched cannot be charged.
+  IF p_charge AND turn.dispatched_at IS NOT NULL THEN
     INSERT INTO public.ai_user_daily_usage AS u (user_id, model_id, usage_date, request_count)
       VALUES (turn.user_id, turn.model_id, turn.usage_date, 1)
       ON CONFLICT (user_id, model_id) DO UPDATE SET
         usage_date = excluded.usage_date,
-        request_count = CASE WHEN u.usage_date = excluded.usage_date THEN u.request_count + 1 ELSE 1 END;
+        request_count = CASE WHEN u.usage_date = excluded.usage_date THEN u.request_count + 1 ELSE 1 END
+      WHERE u.usage_date <= excluded.usage_date;
   END IF;
-  -- Keep chat claims to prevent replaying tools. Insights have no message ID.
+  -- Only live messages need replay protection after settlement.
   IF turn.message_id IS NULL THEN
     DELETE FROM public.ai_usage_reservations WHERE id = p_id;
   ELSE
-    UPDATE public.ai_usage_reservations SET expires_at = NULL WHERE id = p_id;
+    UPDATE public.ai_usage_reservations SET expires_at = NULL, held = false WHERE id = p_id;
   END IF;
 END;
 $$;
@@ -191,7 +212,8 @@ BEGIN
   today := (instant AT TIME ZONE 'America/Los_Angeles')::date;
   SELECT * INTO STRICT limits FROM public.ai_model_limits WHERE model_id = usage_row.model_id;
   IF NOT EXISTS (SELECT 1 FROM public.ai_usage_reservations
-      WHERE id = p_id AND held AND expires_at > instant FOR UPDATE) THEN
+      WHERE id = p_id AND held AND expires_at > instant
+        AND (NOT is_chat OR message_id IS NOT NULL) FOR UPDATE) THEN
     RAISE EXCEPTION 'Missing request hold';
   END IF;
   IF p_tokens > limits.tpm THEN
@@ -213,7 +235,9 @@ BEGIN
       'wait_ms', ceil(extract(epoch FROM retry_at - instant) * 1000));
   END IF;
   INSERT INTO public.ai_request_events VALUES (p_event, limits.model_id, instant, p_tokens);
-  UPDATE public.ai_usage_reservations SET held = false WHERE id = p_id;
+  UPDATE public.ai_usage_reservations
+    SET held = false, dispatched_at = coalesce(dispatched_at, instant)
+    WHERE id = p_id;
   UPDATE public.ai_global_daily_usage SET usage_date = today,
     request_count = CASE WHEN usage_date = today THEN request_count + 1 ELSE 1 END
     WHERE model_id = limits.model_id;
