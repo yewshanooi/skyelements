@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Script from "next/script";
 import { DEFAULT_SCRIPT_ID, SCRIPT_URL } from "@marsidev/react-turnstile";
 
-import { createClient } from "@/lib/supabase/server";
+import { getPageSession } from "@/lib/supabase/server";
 import { getUserProfile, type UserProfile } from "@/lib/profile";
 
 export const viewport: Viewport = {
@@ -36,10 +36,7 @@ export default async function RootLayout({
 }>) {
   let initialUser: UserProfile | null = null;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user: authUser },
-    } = await supabase.auth.getUser();
+    const { user: authUser } = await getPageSession();
     if (authUser) {
       initialUser = getUserProfile(authUser);
     }

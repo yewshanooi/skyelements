@@ -1,6 +1,7 @@
 'use client';
 
-import { createEditor, type SerializedEditorState } from 'lexical';
+import { createEditor, type EditorState, type SerializedEditorState } from 'lexical';
+import { createAutosave } from './autosave';
 import { $convertFromMarkdownString } from '@lexical/markdown';
 import { EDITOR_TRANSFORMERS } from '@/components/editor/transformers';
 import { nodes } from '@/components/editor/nodes';
@@ -57,8 +58,13 @@ function NoteClient({ noteId, initialNote, onNoteActivity }: NoteClientProps) {
   const [loading, setLoading] = useState(!seed);
   const [failed, setFailed] = useState(false);
   const requestRef = useRef<Promise<Note> | null>(null);
-  const titleSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const contentSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [autosave] = useState(() => createAutosave(async changes => {
+    await updateNote(noteId, changes);
+    if (changes.title !== undefined) onNoteActivity?.(noteId, changes.title);
+  }, setSaveFailed));
+
+  useEffect(() => () => { void autosave.flush(); }, [autosave]);
 
   useEffect(() => {
     if (seed) return;
@@ -75,32 +81,15 @@ function NoteClient({ noteId, initialNote, onNoteActivity }: NoteClientProps) {
     return () => { active = false; };
   }, [noteId, seed]);
 
-  const debouncedSave = useCallback(
-    (field: "title" | "content", value: string, nId: string) => {
-      const timerRef = field === "title" ? titleSaveTimerRef : contentSaveTimerRef;
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(async () => {
-        if (field === "title") {
-          await updateNote(nId, { title: value });
-          onNoteActivity?.(nId, value);
-        } else {
-          await updateNote(nId, { content: value });
-        }
-      }, 500);
-    },
-    [onNoteActivity]
-  );
-
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newTitle = e.target.value;
     setTitle(newTitle);
-    debouncedSave("title", newTitle, noteId);
+    autosave.schedule({ title: newTitle });
   };
 
-  const handleSerializedChange = useCallback((serialized: SerializedEditorState) => {
-    const json = JSON.stringify(serialized);
-    debouncedSave("content", json, noteId);
-  }, [noteId, debouncedSave]);
+  const handleEditorChange = useCallback((body: EditorState) => {
+    autosave.schedule({ body });
+  }, [autosave]);
 
   if (failed) return <p role="alert" className="p-5">Could not load this note. Reopen it to try again.</p>;
   if (loading) return <div className="relative h-full"><LoadingBar /></div>;
@@ -118,10 +107,13 @@ function NoteClient({ noteId, initialNote, onNoteActivity }: NoteClientProps) {
               onChange={handleTitleChange}
               className="pl-2 sm:pl-4 w-full bg-transparent text-2xl sm:text-3xl font-semibold outline-none placeholder:text-muted-foreground/50"
             />
-            <Editor
-              editorSerializedState={editorState}
-              onSerializedChange={handleSerializedChange}
-            />
+            {saveFailed && (
+              <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                Changes haven’t been saved.
+                <Button size="sm" variant="outline" onClick={() => void autosave.flush()}>Retry</Button>
+              </div>
+            )}
+            <Editor editorSerializedState={editorState} onChange={handleEditorChange} />
           </div>
         </div>
       </div>

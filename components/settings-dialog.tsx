@@ -66,6 +66,7 @@ import { deleteAllAiChats as apiDeleteAllChats, getAiDailyUsage as apiGetAiDaily
 import { deleteAllNotes as apiDeleteAllNotes } from "@/app/notes/actions"
 import {
   AI_DAILY_REQUEST_LIMITS,
+  getPacificCalendarDate,
   getNextPacificMidnight,
   AI_USAGE_UPDATED_EVENT,
   type AiDailyUsage,
@@ -162,6 +163,117 @@ function profileFields({ displayName, avatarUrl, systemInstruction }: UserProfil
   return { displayName, avatarUrl, systemInstruction }
 }
 
+// Settings stays mounted while the dialog and its individual tabs close.
+function useDailyUsage(userId: string, open: boolean) {
+  const [snapshot, setSnapshot] = useState<{
+    userId: string
+    day: string
+    usage: AiDailyUsage | null
+  } | null>(null)
+  const refresh = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    let isActive = true
+    let isRefreshing = false
+    let refreshPending = false
+    const refreshUsage = async () => {
+      if (isRefreshing) {
+        refreshPending = true
+        return
+      }
+      refreshPending = false
+      isRefreshing = true
+      const day = getPacificCalendarDate()
+      try {
+        const usage = await apiGetAiDailyUsage().catch(error => {
+          console.error("Failed to refresh Skye usage:", error)
+          return null
+        })
+        if (!isActive) return
+        if (day !== getPacificCalendarDate()) {
+          refreshPending = true
+          return
+        }
+        setSnapshot(previous =>
+          !usage && previous?.userId === userId && previous.day === day
+            ? previous
+            : { userId, day, usage }
+        )
+      } finally {
+        isRefreshing = false
+        if (isActive && refreshPending) void refreshUsage()
+      }
+    }
+
+    refresh.current = () => {
+      if (!isRefreshing) void refreshUsage()
+    }
+    void refreshUsage()
+    window.addEventListener(AI_USAGE_UPDATED_EVENT, refreshUsage)
+
+    return () => {
+      isActive = false
+      refresh.current = null
+      window.removeEventListener(AI_USAGE_UPDATED_EVENT, refreshUsage)
+    }
+  }, [userId])
+
+  const [resetCountdown, setResetCountdown] = useState("")
+
+  useEffect(() => {
+    if (!open) return
+    refresh.current?.()
+    let resetAt = getNextPacificMidnight(new Date())
+    const updateResetCountdown = () => {
+      const now = new Date()
+      if (now.getTime() >= resetAt) {
+        resetAt = getNextPacificMidnight(now)
+        refresh.current?.()
+      }
+      setResetCountdown(formatResetCountdown(resetAt, now.getTime()))
+    }
+    updateResetCountdown()
+    const countdownInterval = window.setInterval(updateResetCountdown, 30_000)
+
+    return () => window.clearInterval(countdownInterval)
+  }, [open])
+
+  const current = snapshot?.userId === userId && snapshot.day === getPacificCalendarDate()
+  return { aiDailyUsage: current ? snapshot.usage : null, loading: !current, resetCountdown }
+}
+
+function UsageLimits({ aiDailyUsage, loading, resetCountdown }: ReturnType<typeof useDailyUsage>) {
+  return (
+    <>
+      <SettingsSection
+        title="Daily limits"
+        description="Your AI usage limit for Skye & Sales Insights. Tool-using responses uses more requests."
+      >
+        {Object.entries(AI_DAILY_REQUEST_LIMITS).map(([modelId, { label }]) => {
+          const usage = aiDailyUsage?.[modelId as AiModelId]
+          const percentUsed = usage
+            ? Math.min(100, Math.round((usage.userCount / usage.userLimit) * 100))
+            : null
+          return (
+            <SettingsRow
+              key={label}
+              label={label}
+              action={
+                <span className="text-sm text-muted-foreground">
+                  {percentUsed === null ? (loading ? "Loading…" : "Unavailable") : `${percentUsed}% used`}
+                </span>
+              }
+            />
+          )
+        })}
+      </SettingsSection>
+      <p className="text-xs text-muted-foreground">
+        {resetCountdown}
+      </p>
+    </>
+  )
+}
+
 export function SettingsDialog({
   open,
   onOpenChange,
@@ -175,6 +287,7 @@ export function SettingsDialog({
   const { theme, setTheme } = useTheme()
   const router = useRouter()
   const isMobile = useIsMobile()
+  const dailyUsage = useDailyUsage(user.id, open)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Profile form and saved state
@@ -189,8 +302,6 @@ export function SettingsDialog({
     setForm(next)
     setSaved(next)
   }
-  const [aiDailyUsage, setAiDailyUsage] = useState<AiDailyUsage | null>(null)
-  const [resetCountdown, setResetCountdown] = useState("")
 
   // Status state
   const [savingProfile, setSavingProfile] = useState(false)
@@ -216,43 +327,6 @@ export function SettingsDialog({
     setSaved(next)
     onProfileUpdated?.(updated)
   }
-
-  useEffect(() => {
-    if (!open) return
-
-    let isActive = true
-    let isRefreshing = false
-    const refreshUsage = async () => {
-      if (isRefreshing) return
-      isRefreshing = true
-      try {
-        const usage = await apiGetAiDailyUsage()
-        if (isActive && usage) setAiDailyUsage(usage)
-      } catch (error) {
-        console.error("Failed to refresh Skye usage:", error)
-      } finally {
-        isRefreshing = false
-      }
-    }
-
-    void refreshUsage()
-    window.addEventListener(AI_USAGE_UPDATED_EVENT, refreshUsage)
-
-    let resetAt = getNextPacificMidnight(new Date())
-    const updateResetCountdown = () => {
-      const now = new Date()
-      if (now.getTime() >= resetAt) resetAt = getNextPacificMidnight(now)
-      setResetCountdown(formatResetCountdown(resetAt, now.getTime()))
-    }
-    updateResetCountdown()
-    const countdownInterval = window.setInterval(updateResetCountdown, 30_000)
-
-    return () => {
-      isActive = false
-      window.removeEventListener(AI_USAGE_UPDATED_EVENT, refreshUsage)
-      window.clearInterval(countdownInterval)
-    }
-  }, [open, user.id])
 
   const handleEditAvatarClick = () => {
     setProfileError(null)
@@ -647,35 +721,7 @@ export function SettingsDialog({
       id: "usage",
       label: "Usage limits",
       icon: Gauge,
-      content: (
-        <>
-          <SettingsSection
-            title="Daily limits"
-            description="Your AI usage limit for Skye. Tool-using responses uses more requests."
-          >
-            {Object.entries(AI_DAILY_REQUEST_LIMITS).map(([modelId, { label, user }]) => {
-              const usage = aiDailyUsage?.[modelId as AiModelId]
-              const percentUsed = usage
-                ? Math.min(100, Math.round((usage.userCount / user) * 100))
-                : null
-              return (
-                <SettingsRow
-                  key={label}
-                  label={label}
-                  action={
-                    <span className="text-sm text-muted-foreground">
-                      {percentUsed === null ? "—" : `${percentUsed}% used`}
-                    </span>
-                  }
-                />
-              )
-            })}
-          </SettingsSection>
-          <p className="text-xs text-muted-foreground">
-            {resetCountdown}
-          </p>
-        </>
-      ),
+      content: <UsageLimits key={user.id} {...dailyUsage} />,
     },
     {
       id: "data",

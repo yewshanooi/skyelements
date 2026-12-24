@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getPageSession } from "@/lib/supabase/server";
 import { PageClient } from "./notes-client";
-import { listNotes, getNote, type Note, type NoteSummary } from "./actions";
+import { getNote, listNotes, type Note, type NoteSummary } from "./actions";
 
 export const metadata: Metadata = {
   title: "Notes",
@@ -10,8 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NotesPage() {
-  const supabase = await createClient();
-  const { data: { user: authUser } } = await supabase.auth.getUser();
+  const { supabase, user: authUser } = await getPageSession();
 
   if (!authUser) {
     redirect("/?auth=login&redirectTo=/notes");
@@ -21,9 +20,19 @@ export default async function NotesPage() {
   let initialActiveNote: Note | null = null;
 
   try {
-    initialNotes = await listNotes();
-    if (initialNotes.length > 0) {
-      initialActiveNote = await getNote(initialNotes[0].id);
+    const { data, error } = await supabase.rpc("get_notes_overview");
+    if (error?.code === "PGRST202") {
+      // Keep the previous read path available during the migration rollout.
+      initialNotes = await listNotes();
+      if (initialNotes.length) initialActiveNote = await getNote(initialNotes[0].id);
+    } else {
+      if (error) throw error;
+      const rows = data as (NoteSummary & { content: string | null })[];
+      initialNotes = rows.map(({ id, title, updated_at, is_pinned }) => ({ id, title, updated_at, is_pinned }));
+      const first = rows[0];
+      if (first && first.content !== null) {
+        initialActiveNote = { id: first.id, title: first.title, content: first.content };
+      }
     }
   } catch (error) {
     console.error("[notes/page] Failed to load initial notes:", error);

@@ -1,4 +1,4 @@
-import { type Content, type GenerateContentResponse } from '@google/genai';
+import type { Content, GenerateContentResponse } from '@google/genai';
 
 export const AI_DAILY_REQUEST_LIMITS = {
   'gemini-3.5-flash-lite': {
@@ -19,6 +19,7 @@ export type AiModelId = keyof typeof AI_DAILY_REQUEST_LIMITS;
 
 export type AiDailyUsage = Partial<Record<AiModelId, {
   userCount: number;
+  userLimit: number;
 }>>;
 
 export const AI_USAGE_UPDATED_EVENT = 'skye-usage-updated';
@@ -115,37 +116,22 @@ export type AiRole = 'user' | 'assistant';
 
 export interface AiChat {
   id: string;
-  user_id: string;
   title: string;
-  model: string;
   is_pinned: boolean;
-  created_at: string;
   updated_at: string;
 }
 
-export interface AiAttachment {
+export interface AiMessageWithAttachments {
   id: string;
-  message_id: string;
-  file_url: string;
-  file_mime_type: string;
-  file_name: string;
-  position: number;
-  created_at: string;
-  signedFileUrl?: string | null;
-}
-
-export interface AiMessage {
-  id: string;
-  chat_id: string;
   role: AiRole;
   content: string;
-  tool_calls?: AiToolResult[] | null;
-  created_at: string;
+  toolResults?: ToolSummary[];
+  attachments: {
+    fileUrl: string | null;
+    fileName: string;
+    fileMimeType: string;
+  }[];
 }
-
-export type AiMessageWithAttachments = AiMessage & {
-  attachments: AiAttachment[];
-};
 
 export interface AiChatMessage {
   role: AiRole;
@@ -174,13 +160,38 @@ export interface AiToolResult {
   };
 }
 
-type ModelReply = Pick<GenerateContentResponse, "text" | "candidates">;
+type ModelReply = Pick<GenerateContentResponse, "text" | "candidates" | "promptFeedback">;
+
+export function hasUsableResponse(response: ModelReply) {
+  const reason = response.candidates?.[0]?.finishReason;
+  return !response.promptFeedback?.blockReason &&
+    (!reason || reason === 'STOP' || reason === 'MAX_TOKENS');
+}
 type RunTool = (name: string, args: Record<string, unknown>) => Promise<AiToolResult>;
 
 export function toolFailed(result: AiToolResult) {
   const output = result.output;
   return !!output && typeof output === "object" &&
     ("error" in output || ("success" in output && output.success === false));
+}
+
+export type ToolSummary = Pick<AiToolResult, 'toolName' | 'card'> & { failed: boolean };
+
+// Keep raw tool output in the server-side conversation. Only cards and
+// status markers are rendered in a reply or a restored chat.
+export function summarizeTools(results?: AiToolResult[] | null): ToolSummary[] | undefined {
+  if (!Array.isArray(results) || !results.length) return;
+  return results.map(result => {
+    const { card } = result;
+    const data = card?.type === 'notes_list' && Array.isArray(card.data)
+      ? card.data.slice(0, 5).map(note => ({ id: note.id, title: note.title, updated_at: note.updated_at }))
+      : undefined;
+    return {
+      toolName: result.toolName || ('name' in result && typeof result.name === 'string' ? result.name : ''),
+      failed: toolFailed(result),
+      card: card && { type: card.type, title: card.title, data },
+    };
+  });
 }
 
 function incomplete(reason: string, toolResults: AiToolResult[]) {
@@ -191,13 +202,13 @@ function incomplete(reason: string, toolResults: AiToolResult[]) {
   const text = confirmations.length
     ? `${confirmations.join("\n\n")}\n\n${reason}\n\nCheck the completed actions above before repeating the request.`
     : reason;
-  return { text, toolResults };
+  return { text, toolResults, success: false };
 }
 
 export async function runToolTurn(
   contents: Content[],
   generate: () => Promise<ModelReply>,
-  reserve: () => Promise<void>,
+  reserve: (phase: 'initial' | 'followup') => Promise<void>,
   execute: RunTool,
   explainError: (error: unknown) => string,
 ) {
@@ -205,16 +216,19 @@ export async function runToolTurn(
   const callsById = new Map<string, AiToolResult>();
   const completedWrites = new Map<string, AiToolResult>();
   try {
-    await reserve();
+    await reserve('initial');
     for (let round = 0; ; round++) {
       const response = await generate();
+      if (!hasUsableResponse(response)) {
+        return incomplete("Skye couldn't complete this response.", results);
+      }
       const parts = response.candidates?.[0]?.content?.parts ?? [];
       const calls = parts.flatMap(({ functionCall: call }) =>
         call?.name ? [{ ...call, name: call.name }] : []
       );
       if (!calls.length) {
         const text = response.text?.trim();
-        return text ? { text, toolResults: results }
+        return text ? { text, toolResults: results, success: !results.some(toolFailed) }
           : incomplete("Skye received no final answer from the model.", results);
       }
       // Keep every executed tool within the persisted tool_calls limit.
@@ -223,7 +237,7 @@ export async function runToolTurn(
       }
       // A follow-up must be affordable before any writes occur. Execute in
       // order so a sale can use an option created earlier in the same batch.
-      await reserve();
+      await reserve('followup');
       const responses = [];
       const batchWrites = new Map<string, AiToolResult>();
       for (const call of calls) {

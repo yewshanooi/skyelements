@@ -1,6 +1,6 @@
 import { redirect, notFound } from 'next/navigation';
 import { sanitizeRedirectTo } from '@/lib/auth/redirect';
-import { createClient } from '@/lib/supabase/server';
+import { getPageSession } from '@/lib/supabase/server';
 import { type User } from '@supabase/supabase-js';
 import { type Metadata } from 'next';
 
@@ -9,10 +9,9 @@ import { type Metadata } from 'next';
  * Used on guest-only pages like login, signup, forgot-password.
  */
 async function redirectIfAuthenticated(path: string = '/apps'): Promise<void> {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
+    const { user } = await getPageSession();
 
-    if (data?.user) {
+    if (user) {
         redirect(sanitizeRedirectTo(path, '/apps'));
     }
 }
@@ -22,14 +21,13 @@ async function redirectIfAuthenticated(path: string = '/apps'): Promise<void> {
  * Returns the authenticated User if valid.
  */
 async function redirectIfNotAuthenticated(path: string = '/login'): Promise<User> {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
+    const { user } = await getPageSession();
 
-    if (!data?.user) {
+    if (!user) {
         redirect(sanitizeRedirectTo(path, '/login'));
     }
 
-    return data.user;
+    return user;
 }
 
 const VALID_AUTH_MODES = ["login", "signup", "forgot-password", "reset-password"] as const;

@@ -2,9 +2,10 @@ import type {
   AiAttachmentRef,
   AiChat,
   AiMessageWithAttachments,
-  AiToolResult,
+  ToolSummary,
   ThinkingEffort,
 } from "@/lib/ai/models";
+import { pickSpinnerVerb } from "./spinner-verbs";
 
 export type PendingAttachment = {
   id: string;
@@ -17,20 +18,7 @@ export type PendingAttachment = {
   errorMessage?: string;
 };
 
-type DisplayAttachment = {
-  fileUrl: string | null;
-  fileName: string;
-  fileMimeType: string;
-};
-
-export type DisplayMessage = {
-  id: string;
-  unsavedFor?: string;
-  role: 'user' | 'assistant';
-  content: string;
-  toolResults?: AiToolResult[];
-  attachments: DisplayAttachment[];
-};
+export type DisplayMessage = AiMessageWithAttachments & { unsavedFor?: string };
 
 type ChatState = {
   id: string | null;
@@ -40,6 +28,7 @@ type ChatState = {
   error: string | null;
   attachmentError: string | null;
   needsRefresh: boolean;
+  spinnerVerb: string;
   status: "idle" | "loading" | "failed" | "sending";
 };
 
@@ -48,7 +37,7 @@ type ChatIO = {
   created(chat: AiChat): void;
   save(id: string, prompt: string, files: AiAttachmentRef[]): Promise<{ id: string }>;
   reply(chatId: string, messageId: string, model: string, effort: ThinkingEffort):
-    Promise<{ id: string | null; text: string; toolResults?: AiToolResult[] }>;
+    Promise<{ id: string | null; text: string; toolResults?: ToolSummary[] }>;
 };
 
 // The same session owns a turn from optimistic display through persistence,
@@ -61,7 +50,7 @@ export class ChatSession {
   constructor(id: string | null = null) {
     this.state = {
       id, messages: [], prompt: "", pendingAttachments: [], error: null,
-      attachmentError: null, needsRefresh: false, status: "idle",
+      attachmentError: null, needsRefresh: false, status: "idle", spinnerVerb: "",
     };
   }
 
@@ -103,14 +92,7 @@ export class ChatSession {
     if (!id || status === "sending" || status === "loading" || this.disposed) return;
     this.update({ status: "loading", error: null });
     try {
-      const rows = await read(id);
-      const messages: DisplayMessage[] = rows.map(m => ({
-        id: m.id, role: m.role, content: m.content, toolResults: m.tool_calls ?? undefined,
-        attachments: m.attachments.map(a => ({
-          fileUrl: a.signedFileUrl || a.file_url,
-          fileName: a.file_name, fileMimeType: a.file_mime_type,
-        })),
-      }));
+      const messages: DisplayMessage[] = await read(id);
       // A later successful turn must not erase an earlier unsaved answer.
       for (const local of this.state.messages) {
         if (!local.unsavedFor) continue;
@@ -139,6 +121,7 @@ export class ChatSession {
     };
     this.update({
       status: "sending", messages: [...messages, userMessage],
+      spinnerVerb: pickSpinnerVerb(text, messages),
       prompt: "", pendingAttachments: [], error: null, attachmentError: null,
     });
     let saved = false;
