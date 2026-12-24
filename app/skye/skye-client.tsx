@@ -3,10 +3,9 @@
 import { setItemPinned, sortByPinned } from "@/lib/utils";
 import { useState, useSyncExternalStore, useEffect, useLayoutEffect, useCallback, useMemo, useRef, memo } from "react";
 import {
-  toolFailed,
   type AiChat,
   type AiMessageWithAttachments,
-  type AiToolResult,
+  type ToolSummary,
   AI_USAGE_UPDATED_EVENT,
   DEFAULT_THINKING_EFFORT,
   getThinkingOptions,
@@ -96,7 +95,7 @@ import {
 import {
   createAiChat,
   listAiChats,
-  saveAiMessage,
+  saveAiUserMessage,
   togglePinAiChat,
   deleteAiChat,
 } from "@/lib/ai/actions";
@@ -194,6 +193,7 @@ const compressImage = (imgFile: File): Promise<{ blob: Blob; previewUrl: string 
       canvas.height = height;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
+        URL.revokeObjectURL(url);
         reject(new Error('Canvas not supported'));
         return;
       }
@@ -260,7 +260,7 @@ const REHYPE_PLUGINS = [rehypeKatex];
 // Tool Result Card Renderers
 // ---------------------------------------------------------------------------
 
-function ToolResultCard({ card }: { card: NonNullable<AiToolResult['card']> }) {
+function ToolResultCard({ card }: { card: NonNullable<ToolSummary['card']> }) {
   if (card.type === 'notes_list') {
     const notes = Array.isArray(card.data) ? card.data : [];
     return (
@@ -275,7 +275,7 @@ function ToolResultCard({ card }: { card: NonNullable<AiToolResult['card']> }) {
           <p className="text-muted-foreground">No notes found.</p>
         ) : (
           <div className="divide-y divide-border/40">
-            {notes.slice(0, 5).map((n) => (
+            {notes.map((n) => (
               <div key={n.id} className="py-1.5 flex items-center justify-between">
                 <span className="font-medium text-foreground truncate">{n.title || 'Untitled'}</span>
                 <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
@@ -348,14 +348,13 @@ const TOOL_LABELS: Record<string, { label: string; tooltip: string; icon: Lucide
   ai_create_sales_option: { label: 'Creating option', tooltip: 'Skye created a sales option', icon: ShoppingCart },
 };
 
-function getAiToolMarkers(toolResults: AiToolResult[]): ToolMarkerItem[] {
+function getAiToolMarkers(toolResults: ToolSummary[]): ToolMarkerItem[] {
   const seen = new Set<string>();
   const markers: ToolMarkerItem[] = [];
 
-  for (const tr of toolResults) {
-    const rawName = (tr.toolName || ('name' in tr && typeof tr.name === 'string' ? tr.name : '')).trim();
+  for (const { toolName, failed } of toolResults) {
+    const rawName = toolName.trim();
     const lowerName = rawName.toLowerCase();
-    const failed = toolFailed(tr);
     const key = lowerName + (failed ? '-failed' : '');
     if (!lowerName.startsWith('ai_') || seen.has(key)) continue;
     seen.add(key);
@@ -388,7 +387,11 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const isLong = isUser && msg.content.length > PREVIEW_LENGTH;
-  const preview = isLong ? `${msg.content.slice(0, PREVIEW_LENGTH)}…` : msg.content;
+  const markdown = useMemo(() => (
+    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS}>
+      {isLong && !open ? `${msg.content.slice(0, PREVIEW_LENGTH)}…` : msg.content}
+    </ReactMarkdown>
+  ), [isLong, open, msg.content]);
 
   const handleCopy = async () => {
     try {
@@ -462,11 +465,7 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
             {isUser ? (
               isLong ? (
                 <Collapsible open={open} onOpenChange={setOpen}>
-                  <div>
-                    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS}>
-                      {open ? msg.content : preview}
-                    </ReactMarkdown>
-                  </div>
+                  <div>{markdown}</div>
                   <CollapsibleTrigger asChild>
                     <Button variant="link" className="gap-1 p-0 text-muted-foreground">
                       {open ? 'Show less' : 'Show more'}
@@ -477,16 +476,10 @@ const MessageItem = memo(function MessageItem({ msg }: { msg: DisplayMessage }) 
                     </Button>
                   </CollapsibleTrigger>
                 </Collapsible>
-              ) : (
-                <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS}>
-                  {msg.content}
-                </ReactMarkdown>
-              )
+              ) : markdown
             ) : (
               <div className="prose prose-sm dark:prose-invert max-w-none overflow-x-auto overflow-y-hidden scrollbar-thin">
-                <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE_PLUGINS}>
-                  {msg.content}
-                </ReactMarkdown>
+                {markdown}
               </div>
             )}
           </BubbleContent>
@@ -841,7 +834,59 @@ function supportsVoiceInput() {
   return Boolean(browser.SpeechRecognition || browser.webkitSpeechRecognition);
 }
 
+const ChatSidebar = memo(AppSidebar);
+
+// Prompt edits do not change the conversation or its tool markers.
+const MessageList = memo(function MessageList({ messages }: { messages: DisplayMessage[] }) {
+  return (
+    <>
+      {messages.map((msg, index) => {
+        const nextMsg = messages[index + 1];
+        const nextToolMarkers =
+          msg.role === 'user' &&
+            nextMsg?.role === 'assistant' &&
+            nextMsg.toolResults &&
+            nextMsg.toolResults.length > 0
+            ? getAiToolMarkers(nextMsg.toolResults)
+            : [];
+
+        return (
+          <div
+            key={msg.id}
+            data-message-id={msg.id}
+            className="flex flex-col gap-3"
+          >
+            <MessageItem msg={msg} />
+            {msg.role === 'user' && msg.attachments.length > 0 && (
+              <Marker>
+                <MarkerIcon>
+                  <SearchIcon />
+                </MarkerIcon>
+                <MarkerContent>
+                  Attached {msg.attachments.length} {msg.attachments.length === 1 ? 'file' : 'files'}
+                </MarkerContent>
+              </Marker>
+            )}
+            {nextToolMarkers.map((marker, idx) => {
+              const ToolIcon = marker.icon;
+              return (
+                <Marker key={idx} title={marker.tooltip}>
+                  <MarkerIcon>
+                    <ToolIcon />
+                  </MarkerIcon>
+                  <MarkerContent>{marker.label}</MarkerContent>
+                </Marker>
+              );
+            })}
+          </div>
+        );
+      })}
+    </>
+  );
+});
+
 export interface SkyeClientProps {
+  initialChats: Promise<AiChat[] | null>;
   user: UserProfile;
   initialThinkingEffort?: ThinkingEffort | null;
 }
@@ -854,7 +899,7 @@ async function readMessages(id: string): Promise<AiMessageWithAttachments[]> {
   return response.json();
 }
 
-export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
+export function SkyeClient({ user, initialChats, initialThinkingEffort }: SkyeClientProps) {
   const [chats, setChats] = useState<AiChat[]>([]);
   const [listFailed, setListFailed] = useState(false);
   const [listAttempt, setListAttempt] = useState(0);
@@ -908,11 +953,17 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     let active = true;
     const invalidate = () => { active = false; };
     window.addEventListener("skyelements:chats-cleared", invalidate);
-    listAiChats()
+    const request = listAttempt ? listAiChats() : initialChats;
+    request
       .then((loadedChats) => {
         if (!active) return;
+        if (!loadedChats) return setListFailed(true);
         setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
-        setChats(prev => sortByPinned([...prev, ...loadedChats.filter(chat => !prev.some(c => c.id === chat.id))]));
+        setChats(prev => {
+          if (!prev.length) return loadedChats;
+          const existing = new Set(prev.map(chat => chat.id));
+          return sortByPinned([...prev, ...loadedChats.filter(chat => !existing.has(chat.id))]);
+        });
       })
       .catch(() => {
         if (active) setListFailed(true);
@@ -921,11 +972,11 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
       invalidate();
       window.removeEventListener("skyelements:chats-cleared", invalidate);
     };
-  }, [listAttempt]);
+  }, [initialChats, listAttempt]);
 
   useEffect(() => {
     const container = chatScrollContainerRef.current;
-    const targetId = messages.slice().reverse().find(m => m.role === "user")?.id;
+    const targetId = messages.findLast(m => m.role === "user")?.id;
     if (!targetId || !container || loadingMessages) return;
     if (lastScroll.current?.session === session && lastScroll.current.id === targetId) return;
     const target = container.querySelector(`[data-message-id="${CSS.escape(targetId)}"]`);
@@ -1034,9 +1085,10 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     });
     setPendingAttachments(prev => [...prev, ...batch]);
 
-    for (const { file, id: tempId, state } of batch) {
+    const supabase = createClient();
+    const upload = async ({ file, id: tempId, state }: PendingAttachment) => {
       const stillPending = () => session.snapshot().pendingAttachments.some(a => a.id === tempId);
-      if (state === "error" || !stillPending()) continue;
+      if (state === "error" || !stillPending()) return;
       const isImg = isImageMimeType(file.type);
       let previewUrl: string | null = null;
       let uploadFile = file;
@@ -1064,12 +1116,11 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
 
       if (!stillPending()) {
         if (previewUrl) URL.revokeObjectURL(previewUrl);
-        continue;
+        return;
       }
       setPendingAttachments(prev => prev.map(a => a.id === tempId ? newAtt : a));
 
       try {
-        const supabase = createClient();
         const rawExt = uploadFile.name.includes('.')
           ? uploadFile.name.split('.').pop()!
           : (uploadFile.type.split('/')[1] || 'bin');
@@ -1103,7 +1154,13 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
           )
         );
       }
-    }
+    };
+    // Keep large image decodes bounded while overlapping network uploads.
+    const pending = batch.values();
+    const worker = async () => {
+      for (const attachment of pending) await upload(attachment);
+    };
+    await Promise.all([worker(), worker()]);
   }, [user.id, session, setPendingAttachments, setAttachmentError]);
 
   const handleAttachmentSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1251,7 +1308,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
     void session.send({
       create: createAiChat,
       created: chat => setChats(prev => sortByPinned([chat, ...prev.filter(c => c.id !== chat.id)])),
-      save: (id, text, files) => saveAiMessage(id, "user", text, undefined, files),
+      save: saveAiUserMessage,
       async reply(chatId, messageId, model, effort) {
         try {
           const response = await fetch("/skye/messages", {
@@ -1334,7 +1391,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
   return (
     <div className="h-full w-full overflow-hidden flex flex-col flex-1 min-h-0 bg-background">
       <SidebarProvider className="relative h-full min-h-0 w-full overflow-hidden">
-        <AppSidebar
+        <ChatSidebar
           kind="chat"
           items={chats}
           activeId={activeChatId}
@@ -1400,47 +1457,7 @@ export function SkyeClient({ user, initialThinkingEffort }: SkyeClientProps) {
                   <div className="w-full max-w-3xl mx-auto space-y-6 sm:px-4">
                     {loadingMessages ? null : (
                       <>
-                        {messages.map((msg, index) => {
-                          const nextMsg = messages[index + 1];
-                          const nextToolMarkers =
-                            msg.role === 'user' &&
-                              nextMsg?.role === 'assistant' &&
-                              nextMsg.toolResults &&
-                              nextMsg.toolResults.length > 0
-                              ? getAiToolMarkers(nextMsg.toolResults)
-                              : [];
-
-                          return (
-                            <div
-                              key={msg.id}
-                              data-message-id={msg.id}
-                              className="flex flex-col gap-3"
-                            >
-                              <MessageItem msg={msg} />
-                              {msg.role === 'user' && msg.attachments.length > 0 && (
-                                <Marker>
-                                  <MarkerIcon>
-                                    <SearchIcon />
-                                  </MarkerIcon>
-                                  <MarkerContent>
-                                    Attached {msg.attachments.length} {msg.attachments.length === 1 ? 'file' : 'files'}
-                                  </MarkerContent>
-                                </Marker>
-                              )}
-                              {nextToolMarkers.map((marker, idx) => {
-                                const ToolIcon = marker.icon;
-                                return (
-                                  <Marker key={idx} title={marker.tooltip}>
-                                    <MarkerIcon>
-                                      <ToolIcon />
-                                    </MarkerIcon>
-                                    <MarkerContent>{marker.label}</MarkerContent>
-                                  </Marker>
-                                );
-                              })}
-                            </div>
-                          );
-                        })}
+                        <MessageList messages={messages} />
                         {loading && (
                           <Marker role="status">
                             <MarkerIcon>

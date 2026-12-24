@@ -120,26 +120,18 @@ export function buildOptimizedAiHistory(
 
   const budget = MODEL_CONTEXT_BUDGETS[model] ?? MODEL_CONTEXT_BUDGETS.default;
 
-  const truncated: AiChatMessage[] = fullHistory.map((msg) => ({
-    ...msg,
-    content: truncateMessage(msg.content),
-  }));
-
-  const guaranteed = truncated.slice(-MIN_RECENT_MESSAGES);
-  const older = truncated.slice(0, -MIN_RECENT_MESSAGES);
-
-  let usedTokens = guaranteed.reduce((sum, m) => sum + estimateTokens(m.content), 0);
-
+  // Stop at the first excluded message so older content is never copied.
   const included: AiChatMessage[] = [];
-  for (let i = older.length - 1; i >= 0; i--) {
-    const msgTokens = estimateTokens(older[i].content);
-    if (usedTokens + msgTokens > budget) break;
-    included.unshift(older[i]);
-    usedTokens += msgTokens;
+  let usedTokens = 0;
+  for (let i = fullHistory.length - 1; i >= 0; i--) {
+    const { role, content } = fullHistory[i];
+    const text = truncateMessage(content);
+    usedTokens += estimateTokens(text);
+    if (included.length >= MIN_RECENT_MESSAGES && usedTokens > budget) break;
+    included.push({ role, content: text });
   }
 
-  const droppedCount = older.length - included.length;
-
+  const droppedCount = fullHistory.length - included.length;
   if (droppedCount > 0) {
     const summaryNote: AiChatMessage = {
       role: 'user',
@@ -147,10 +139,10 @@ export function buildOptimizedAiHistory(
         droppedCount > 1 ? 's' : ''
       } in this conversation ${droppedCount > 1 ? 'have' : 'has'} been omitted for context efficiency. The conversation continues from the most relevant recent messages below.]`,
     };
-    return [summaryNote, ...included, ...guaranteed];
+    included.push(summaryNote);
   }
 
-  return [...included, ...guaranteed];
+  return included.reverse();
 }
 
 // ---------------------------------------------------------------------------

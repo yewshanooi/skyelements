@@ -10,12 +10,11 @@ import {
   normalizeThinkingEffort,
   type ThinkingEffort,
   runToolTurn,
+  summarizeTools,
   hasUsableResponse,
   type AiChat,
   type AiChatMessage,
-  type AiMessage,
   type AiMessageWithAttachments,
-  type AiAttachment,
   type AiAttachmentRef,
   type AiFileAttachment,
   type AiToolResult,
@@ -24,6 +23,7 @@ import { getAuthenticatedClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CapacityError, createGeneration } from './capacity';
 import { AI_TOOLS, executeAiTool } from './tools';
+import { loadChatList } from './chat-list';
 import { loadUserSalesOptions } from '@/app/sales/lib/options';
 import {
   buildOptimizedAiHistory,
@@ -179,7 +179,10 @@ export async function getAiDailyUsage(): Promise<AiDailyUsage | null> {
 // AI Response Generation Pipeline (Multi-Turn + Deterministic Tools)
 // ---------------------------------------------------------------------------
 
-export interface GenerateAiResult {
+type AuthContext = Awaited<ReturnType<typeof getAuthenticatedClient>>;
+
+interface GenerateAiResult {
+  usage?: { id: string; charge: boolean };
   text: string;
   toolResults?: AiToolResult[];
 }
@@ -190,13 +193,15 @@ export async function replyToAiMessage(
   timeZone?: string,
 ) {
   const { supabase, user } = await getAuthenticatedClient();
-  const { data, error } = await supabase
-    .from('ai_messages')
-    .select('id, role, content, ai_chats!inner(user_id), attachments:ai_attachments(file_url, file_name, file_mime_type, position)')
-    .eq('chat_id', chatId)
-    .eq('ai_chats.user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(101);
+  const [{ data, error }, salesOptions] = await Promise.all([
+    supabase.from('ai_messages')
+      .select('id, role, content, ai_chats!inner(user_id), attachments:ai_attachments(file_url, file_name, file_mime_type, position)')
+      .eq('chat_id', chatId)
+      .eq('ai_chats.user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(101),
+    loadUserSalesOptions(supabase, user.id),
+  ]);
   const [current, ...previous] = data ?? [];
   if (error || !current || current.id !== messageId || current.role !== 'user') {
     throw new Error('Chat turn unavailable');
@@ -208,19 +213,23 @@ export async function replyToAiMessage(
     current.id, current.content, model, previous.reverse().map(({ role, content, attachments }) => ({
       role, content: content || (attachments.length ? '[User sent attachments]' : ''),
     })),
-    attachments, effort, getChatDate(timeZone), { supabase, user },
+    attachments, effort, getChatDate(timeZone), { supabase, user }, salesOptions,
   ).catch(error => {
     if (error instanceof DuplicateTurnError) return null;
     throw error;
   });
   if (!result) return null;
-  try {
-    const saved = await saveAiMessage(chatId, 'assistant', result.text, result.toolResults);
-    return { ...result, id: saved.id };
-  } catch (error) {
-    console.error('Failed to save Skye reply', error);
-    return { ...result, id: null };
-  }
+  const { usage, ...reply } = result;
+  // The history query already verified ownership. Reuse its user-scoped
+  // client and settle usage independently of whether the reply is saved.
+  const [saved] = await Promise.all([
+    insertMessage({ supabase, user }, chatId, 'assistant', reply.text, reply.toolResults).catch(error => {
+      console.error('Failed to save Skye reply', error);
+      return null;
+    }),
+    usage && finishAiRequest(usage.id, usage.charge),
+  ]);
+  return { text: reply.text, id: saved?.id ?? null, toolResults: summarizeTools(reply.toolResults) };
 }
 
 async function generateAiResponse(
@@ -231,7 +240,8 @@ async function generateAiResponse(
   attachments: AiAttachmentRef[],
   effort: ThinkingEffort,
   today: string,
-  { supabase, user }: Awaited<ReturnType<typeof getAuthenticatedClient>>,
+  { supabase, user }: AuthContext,
+  salesOptions: Awaited<ReturnType<typeof loadUserSalesOptions>>,
 ): Promise<GenerateAiResult> {
 
   if (!ALLOWED_MODEL_IDS.has(model)) {
@@ -240,11 +250,10 @@ async function generateAiResponse(
 
   // 1. Enforce strict server-side bounds against DoS and token exhaustion
   const sanitizedPrompt = typeof prompt === 'string' ? prompt.slice(0, MAX_INPUT_CHARS) : '';
-  const boundedHistory = Array.isArray(history) ? history.slice(-100) : [];
   const boundedAttachments = Array.isArray(attachments) ? attachments.slice(0, 5) : [];
 
   // 2. Sliding-window history optimization
-  const optimizedHistory = buildOptimizedAiHistory(boundedHistory, model);
+  const optimizedHistory = buildOptimizedAiHistory(history, model);
 
   // 3. Fetch attachments from Supabase storage if provided with strict path & MIME validation
   const files: AiFileAttachment[] = [];
@@ -287,7 +296,7 @@ async function generateAiResponse(
   // 4. Assemble Gemini contents array
   const contents: Content[] = optimizedHistory.filter(msg => msg.content.trim()).map(msg => ({
     role: msg.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: msg.content.slice(0, 20000) }],
+    parts: [{ text: msg.content }],
   }));
 
   const userParts: Content['parts'] = [];
@@ -317,7 +326,6 @@ async function generateAiResponse(
   // 5. System instruction with profile context & calendar anchors
   const displayName = typeof user.user_metadata?.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
   const customInstruction = typeof user.user_metadata?.system_instruction === 'string' ? user.user_metadata.system_instruction.trim() : '';
-  const salesOptions = await loadUserSalesOptions(supabase, user.id);
   const systemInstruction = buildAiSystemInstruction(displayName, customInstruction, salesOptions, today);
   const thinkingConfig = buildThinkingConfig(model, effort);
 
@@ -342,8 +350,11 @@ async function generateAiResponse(
     (name, args) => executeAiTool(name, args, supabase, user.id, today),
     explainGenerationError,
   );
-  if (reserved) await finishAiRequest(id, result.success || generation.rejectedInput);
-  return { text: result.text, toolResults: result.toolResults };
+  return {
+    text: result.text,
+    toolResults: result.toolResults,
+    usage: reserved ? { id, charge: result.success || generation.rejectedInput } : undefined,
+  };
 }
 
 function explainGenerationError(error: unknown) {
@@ -561,28 +572,15 @@ export async function generateSalesInsight(
 // ---------------------------------------------------------------------------
 
 /** Create a new AI chat conversation */
-export async function createAiChat(
-  titleOrModel: string = 'New chat',
-  model?: string
-): Promise<AiChat> {
+export async function createAiChat(title: string, model: string): Promise<AiChat> {
   const { supabase, user } = await getAuthenticatedClient();
-
-  let chatTitle = 'New chat';
-  let chatModel = 'gemini-3.5-flash-lite';
-
-  if (ALLOWED_MODEL_IDS.has(titleOrModel) && !model) {
-    chatModel = titleOrModel;
-  } else {
-    chatTitle = typeof titleOrModel === 'string' && titleOrModel.trim()
-      ? titleOrModel.trim().slice(0, 100)
-      : 'New chat';
-    chatModel = model && ALLOWED_MODEL_IDS.has(model) ? model : 'gemini-3.5-flash-lite';
-  }
+  const chatTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 100) : 'New chat';
+  const chatModel = ALLOWED_MODEL_IDS.has(model) ? model : 'gemini-3.5-flash-lite';
 
   const { data, error } = await supabase
     .from('ai_chats')
     .insert({ user_id: user.id, model: chatModel, title: chatTitle })
-    .select()
+    .select('id, title, is_pinned, updated_at')
     .single();
 
   if (error) {
@@ -594,22 +592,9 @@ export async function createAiChat(
 }
 
 /** List all AI chats for the authenticated user */
-export async function listAiChats(): Promise<AiChat[]> {
+export async function listAiChats() {
   const { supabase, user } = await getAuthenticatedClient();
-
-  const { data, error } = await supabase
-    .from('ai_chats')
-    .select('id, user_id, title, model, is_pinned, created_at, updated_at')
-    .eq('user_id', user.id)
-    .order('is_pinned', { ascending: false })
-    .order('updated_at', { ascending: false });
-
-  if (error) {
-    console.error('[AI Actions] listAiChats error:', error);
-    throw new Error('Failed to load chats.');
-  }
-
-  return (data ?? []) as AiChat[];
+  return loadChatList(supabase, user.id);
 }
 
 /** Get messages with signed attachments for a chat */
@@ -620,61 +605,31 @@ export async function getAiMessages(chatId: string): Promise<AiMessageWithAttach
     throw new Error('Invalid chat ID');
   }
 
-  // Explicit ownership verification for defense-in-depth
-  const { data: chat, error: chatErr } = await supabase
+  // Filter the parent first so an empty chat stays distinct from a missing one.
+  const { data, error } = await supabase
     .from('ai_chats')
-    .select('id')
+    .select('ai_messages(id, role, content, tool_calls, attachments:ai_attachments(file_url, file_mime_type, file_name, position))')
     .eq('id', chatId)
     .eq('user_id', user.id)
+    .order('created_at', { referencedTable: 'ai_messages', ascending: true })
     .maybeSingle();
 
-  if (chatErr || !chat) {
-    throw new Error('Chat not found or access denied.');
-  }
-
-  const { data, error } = await supabase
-    .from('ai_messages')
-    .select(`
-      id,
-      chat_id,
-      role,
-      content,
-      tool_calls,
-      created_at,
-      attachments:ai_attachments (
-        id,
-        message_id,
-        file_url,
-        file_mime_type,
-        file_name,
-        position,
-        created_at
-      )
-    `)
-    .eq('chat_id', chatId)
-    .order('created_at', { ascending: true });
-
-  if (error) {
-    console.error('[AI Actions] getAiMessages error:', error);
-    throw new Error('Failed to load messages.');
-  }
-
-  const rows = (data ?? []) as (AiMessage & { attachments: AiAttachment[] | null })[];
+  if (error || !data) throw new Error('Failed to load messages.');
+  const rows = data.ai_messages;
 
   // Batch sign attachment URLs - strictly validating that each path belongs to the current user
-  const allPaths = Array.from(
-    new Set(
-      rows
-        .flatMap((m) => (m.attachments ?? []).map((a) => a.file_url))
-        .filter((p): p is string => isValidStoragePath(p, user.id))
-    )
-  );
+  const paths = new Set<string>();
+  for (const message of rows) {
+    for (const attachment of message.attachments) {
+      if (isValidStoragePath(attachment.file_url, user.id)) paths.add(attachment.file_url);
+    }
+  }
 
   const signedMap = new Map<string, string>();
-  if (allPaths.length > 0) {
+  if (paths.size) {
     const { data: signedData, error: signErr } = await supabase.storage
       .from(BUCKET)
-      .createSignedUrls(allPaths, SIGNED_URL_EXPIRY);
+      .createSignedUrls([...paths], SIGNED_URL_EXPIRY);
 
     if (!signErr && signedData) {
       for (const entry of signedData) {
@@ -685,53 +640,36 @@ export async function getAiMessages(chatId: string): Promise<AiMessageWithAttach
     }
   }
 
-  return rows.map((msg) => {
-    const atts = (msg.attachments ?? []).slice().sort((a, b) => a.position - b.position);
-    return {
-      id: msg.id,
-      chat_id: msg.chat_id,
-      role: msg.role,
-      content: msg.content,
-      tool_calls: msg.tool_calls,
-      created_at: msg.created_at,
-      attachments: atts.map((a) => ({
-        ...a,
-        signedFileUrl: signedMap.get(a.file_url) ?? null,
-      })),
-    };
-  });
+  return rows.map(msg => ({
+    id: msg.id,
+    role: msg.role,
+    content: msg.content,
+    toolResults: summarizeTools(msg.tool_calls),
+    attachments: msg.attachments.sort((a, b) => a.position - b.position).map(a => ({
+      fileUrl: signedMap.get(a.file_url) ?? null,
+      fileName: a.file_name,
+      fileMimeType: a.file_mime_type,
+    })),
+  }));
 }
 
-/** Save a message and any uploaded attachments to the database */
-export async function saveAiMessage(
+export async function saveAiUserMessage(chatId: string, content: string, attachments: AiAttachmentRef[]) {
+  if (!isValidUuid(chatId)) throw new Error('Invalid chat ID');
+  const context = await getAuthenticatedClient();
+  const { data, error } = await context.supabase.from('ai_chats')
+    .select('id').eq('id', chatId).eq('user_id', context.user.id).maybeSingle();
+  if (error || !data) throw new Error('Chat not found or access denied.');
+  return insertMessage(context, chatId, 'user', content, undefined, attachments);
+}
+
+async function insertMessage(
+  { supabase, user }: AuthContext,
   chatId: string,
   role: 'user' | 'assistant',
   content: string,
   toolCalls?: AiToolResult[],
   attachments: AiAttachmentRef[] = [],
-): Promise<AiMessage> {
-  const { supabase, user } = await getAuthenticatedClient();
-
-  if (!isValidUuid(chatId)) {
-    throw new Error('Invalid chat ID');
-  }
-
-  if (role !== 'user' && role !== 'assistant') {
-    throw new Error('Invalid message role');
-  }
-
-  // Explicit chat ownership check before inserting
-  const { data: chat, error: chatErr } = await supabase
-    .from('ai_chats')
-    .select('id')
-    .eq('id', chatId)
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  if (chatErr || !chat) {
-    throw new Error('Chat not found or access denied.');
-  }
-
+): Promise<{ id: string }> {
   const safeContent = typeof content === 'string' ? content.slice(0, 50000) : '';
   if (!Array.isArray(attachments) || attachments.length > 5 ||
       attachments.some(att => !isValidStoragePath(att?.storagePath, user.id))) {
@@ -746,15 +684,15 @@ export async function saveAiMessage(
       content: safeContent,
       tool_calls: Array.isArray(toolCalls) && toolCalls.length > 0 ? toolCalls.slice(0, 20) : [],
     })
-    .select()
+    .select('id')
     .single();
 
   if (msgErr) {
-    console.error('[AI Actions] saveAiMessage error:', msgErr);
+    console.error('[AI Actions] insertMessage error:', msgErr);
     throw new Error(msgErr.message);
   }
 
-  const message = msgData as AiMessage;
+  const message = msgData;
 
   // Insert attachments if any with strict storage path & MIME validation
   if (attachments.length > 0) {

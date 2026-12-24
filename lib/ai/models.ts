@@ -116,37 +116,22 @@ export type AiRole = 'user' | 'assistant';
 
 export interface AiChat {
   id: string;
-  user_id: string;
   title: string;
-  model: string;
   is_pinned: boolean;
-  created_at: string;
   updated_at: string;
 }
 
-export interface AiAttachment {
+export interface AiMessageWithAttachments {
   id: string;
-  message_id: string;
-  file_url: string;
-  file_mime_type: string;
-  file_name: string;
-  position: number;
-  created_at: string;
-  signedFileUrl?: string | null;
-}
-
-export interface AiMessage {
-  id: string;
-  chat_id: string;
   role: AiRole;
   content: string;
-  tool_calls?: AiToolResult[] | null;
-  created_at: string;
+  toolResults?: ToolSummary[];
+  attachments: {
+    fileUrl: string | null;
+    fileName: string;
+    fileMimeType: string;
+  }[];
 }
-
-export type AiMessageWithAttachments = AiMessage & {
-  attachments: AiAttachment[];
-};
 
 export interface AiChatMessage {
   role: AiRole;
@@ -188,6 +173,25 @@ export function toolFailed(result: AiToolResult) {
   const output = result.output;
   return !!output && typeof output === "object" &&
     ("error" in output || ("success" in output && output.success === false));
+}
+
+export type ToolSummary = Pick<AiToolResult, 'toolName' | 'card'> & { failed: boolean };
+
+// Keep raw tool output in the server-side conversation. Only cards and
+// status markers are rendered in a reply or a restored chat.
+export function summarizeTools(results?: AiToolResult[] | null): ToolSummary[] | undefined {
+  if (!Array.isArray(results) || !results.length) return;
+  return results.map(result => {
+    const { card } = result;
+    const data = card?.type === 'notes_list' && Array.isArray(card.data)
+      ? card.data.slice(0, 5).map(note => ({ id: note.id, title: note.title, updated_at: note.updated_at }))
+      : undefined;
+    return {
+      toolName: result.toolName || ('name' in result && typeof result.name === 'string' ? result.name : ''),
+      failed: toolFailed(result),
+      card: card && { type: card.type, title: card.title, data },
+    };
+  });
 }
 
 function incomplete(reason: string, toolResults: AiToolResult[]) {
