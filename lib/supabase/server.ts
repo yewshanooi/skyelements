@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabasePublishableKey, getSupabaseUrl } from "./config";
 
@@ -32,6 +33,13 @@ export async function createClient(): Promise<SupabaseClient> {
         }
     );
 }
+
+// Share the lookup between the layout and page within one server render only.
+export const getPageSession = cache(async () => {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    return { supabase, user };
+});
 
 /**
  * Helper to fetch both the Supabase server client and the authenticated user in one call.

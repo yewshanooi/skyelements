@@ -954,7 +954,8 @@ export function SkyeClient({ user, initialChats, initialThinkingEffort }: SkyeCl
     const invalidate = () => { active = false; };
     window.addEventListener("skyelements:chats-cleared", invalidate);
     const request = listAttempt ? listAiChats() : initialChats;
-    request
+    // React's streamed thenable can return undefined from .then().
+    Promise.resolve(request)
       .then((loadedChats) => {
         if (!active) return;
         if (!loadedChats) return setListFailed(true);

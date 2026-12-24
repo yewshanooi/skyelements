@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { defineExtension, type SerializedEditorState } from "lexical";
+import { memo, useMemo } from "react";
+import { defineExtension, type EditorState, type SerializedEditorState } from "lexical";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { ClipboardDOMImportExtension } from "@lexical/clipboard";
 import {
@@ -108,12 +108,12 @@ import { TooltipProvider } from "@/components/editor/ui/tooltip";
 import { TableOfContentsPlugin } from "@/components/editor/plugins/table-of-contents-plugin";
 import { DirectionProvider } from "@/components/editor/ui/direction";
 
-export function Editor({
+function NoteEditor({
   editorSerializedState,
-  onSerializedChange,
+  onChange,
 }: {
   editorSerializedState?: SerializedEditorState;
-  onSerializedChange: (state: SerializedEditorState) => void;
+  onChange: (state: EditorState) => void;
 }) {
   const app = useMemo(
     () =>
@@ -172,10 +172,7 @@ export function Editor({
   return (
     <TooltipProvider>
       <LexicalExtensionComposer extension={app} contentEditable={null}>
-        <OnChangePlugin
-          ignoreSelectionChange
-          onChange={(state) => onSerializedChange(state.toJSON())}
-        />
+        <OnChangePlugin ignoreSelectionChange onChange={onChange} />
         <EditorWrapper>
           <Toolbar className="sticky top-0 z-10 bg-background">
             <FindReplaceToolbarPlugin />
@@ -257,6 +254,8 @@ export function Editor({
     </TooltipProvider>
   );
 }
+
+export const Editor = memo(NoteEditor);
 
 function EditorWrapper({ children }: { children: React.ReactNode }) {
   const { language, dir } = useLanguage();
