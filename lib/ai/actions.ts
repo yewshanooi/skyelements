@@ -332,6 +332,7 @@ async function generateAiResponse(
   const id = crypto.randomUUID();
   const generation = generationFor(id, user.id, model, messageId);
   let reserved = false;
+  let optionsChanged = false;
   const result = await runToolTurn(
     contents,
     () => generation.generate({
@@ -347,7 +348,16 @@ async function generateAiResponse(
       await reserveAiRequest(id, user.id, model, messageId, phase);
       reserved = true;
     },
-    (name, args) => executeAiTool(name, args, supabase, user.id, today),
+    async (name, args) => {
+      // Reuse the prompt's option snapshot for analytics within this turn.
+      // Writes still validate against fresh rows, and can change the snapshot.
+      if (name === 'ai_create_sales_option') optionsChanged = true;
+      if (name === 'ai_query_sales_metrics' && optionsChanged) {
+        salesOptions = await loadUserSalesOptions(supabase, user.id);
+        optionsChanged = false;
+      }
+      return executeAiTool(name, args, supabase, user.id, today, salesOptions);
+    },
     explainGenerationError,
   );
   return {
@@ -450,30 +460,6 @@ function sanitizeSalesInsightData(input: unknown): SalesInsightData | null {
     topStores,
     recentPeriods,
   };
-}
-
-/** Load today's saved insight without invoking the AI model. */
-export async function getSavedSalesInsight(): Promise<{ text?: string; error?: string }> {
-  try {
-    const { supabase, user } = await getAuthenticatedClient();
-    const { data, error } = await supabase
-      .from('sales_ai_insights')
-      .select('summary')
-      .eq('user_id', user.id)
-      .eq('insight_date', getPacificCalendarDate())
-      .maybeSingle();
-
-    if (error) {
-      console.error('[AI Actions] Error loading daily sales insight:', error);
-      return { error: 'Could not load the saved AI insight. Please try again.' };
-    }
-    return typeof data?.summary === 'string' && data.summary.trim()
-      ? { text: data.summary }
-      : {};
-  } catch (error) {
-    console.error('[AI Actions] Error loading daily sales insight:', error);
-    return { error: 'Could not load the saved AI insight. Please try again.' };
-  }
 }
 
 /** Load today's saved insight, or generate and persist one; refresh always regenerates. */

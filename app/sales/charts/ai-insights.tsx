@@ -5,7 +5,7 @@ import { LoaderCircle, RefreshCw } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AI_USAGE_UPDATED_EVENT, getPacificCalendarDate } from '@/lib/ai/models';
-import { generateSalesInsight, getSavedSalesInsight } from '@/lib/ai/actions';
+import { generateSalesInsight } from '@/lib/ai/actions';
 import type { SalesInsightCache, SalesInsightCacheEntry, SalesInsightData } from '@/app/sales/types';
 
 type SalesInsightResult = Awaited<ReturnType<typeof generateSalesInsight>>;
@@ -28,8 +28,7 @@ const loadDailyInsightRequest = (userId: string, data: SalesInsightData) => {
   if (existingRequest) return existingRequest;
 
   const request = (async (): Promise<SalesInsightResult> => {
-    const saved = await getSavedSalesInsight();
-    if (saved.text || saved.error) return saved;
+    // The server checks today's saved result before reserving Gemini capacity.
     const generated = await generateSalesInsight(data, false);
     if (!generated.cached) window.dispatchEvent(new Event(AI_USAGE_UPDATED_EVENT));
     return generated;

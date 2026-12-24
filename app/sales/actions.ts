@@ -13,7 +13,8 @@ import {
 } from './types';
 import { normalizeCoordinates } from '@/app/sales/lib/location';
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getPageSession } from '@/lib/supabase/server';
+import { getPacificCalendarDate } from '@/lib/ai/models';
 import { geocodeAddress } from '@/app/sales/lib/geocoder';
 
 /**
@@ -99,12 +100,8 @@ function mapRowToSaleItem(row: any): SaleItem {
  * Fetch all sales for the authenticated user from the server
  */
 export async function fetchSalesAction(): Promise<SaleItem[]> {
-  const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return [];
-  }
+  const { supabase, user } = await getPageSession();
+  if (!user) return [];
 
   const { data, error } = await supabase
     .from('sales')
@@ -374,29 +371,22 @@ export async function batchDeleteSalesAction(ids: string[]): Promise<void> {
   const supabase = await createClient();
   const user = await getAuthUser(supabase, 'You must be signed in to delete sales records.');
 
-  // 1. Fetch sales to find attached invoices
-  const { data: sales } = await supabase
-    .from('sales')
-    .select('invoice_url')
-    .in('id', ids)
-    .eq('user_id', user.id);
-
-  if (sales && sales.length > 0) {
-    await cleanupInvoiceFiles(supabase, user.id, sales.map((s) => s.invoice_url));
-  }
-
-  // 2. Delete records
-  const { error } = await supabase
+  // Only clean up invoices for rows the database actually deleted.
+  const { data: deleted, error } = await supabase
     .from('sales')
     .delete()
     .in('id', ids)
-    .eq('user_id', user.id);
+    .eq('user_id', user.id)
+    .select('invoice_url');
 
   if (error) {
     console.error('[batchDeleteSalesAction] DB delete error:', error);
     throw new Error(`Failed to delete sales: ${error.message}`);
   }
 
+  if (deleted?.length) {
+    await cleanupInvoiceFiles(supabase, user.id, deleted.map(row => row.invoice_url));
+  }
   revalidateSalesPaths();
 }
 
@@ -553,15 +543,16 @@ async function getUserAndClient() {
  * New users have none: they create options themselves.
  */
 export async function fetchOptionsAction(): Promise<SalesOption[]> {
-  const ctx = await getUserAndClient();
-  if (!ctx) return [];
+  const { supabase, user } = await getPageSession();
+  if (!user) return [];
 
-  const { data, error } = await ctx.supabase
+  const { data, error } = await supabase
     .from('sales_options')
     .select(OPTION_COLUMNS)
-    .eq('user_id', ctx.user.id)
+    .eq('user_id', user.id)
     .order('created_at', { ascending: true })
-    .order('name', { ascending: true });
+    .order('name', { ascending: true })
+    .order('id');
 
   if (error) {
     console.error('[fetchOptionsAction] Error fetching options:', error);
@@ -696,28 +687,33 @@ export async function deleteOptionAction(
   return { ok: true };
 }
 
-/**
- * Loads the signed-in user's dashboard settings (empty object for new users).
- */
-export async function fetchSettingsAction(): Promise<SalesSettings> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-  if (authError || !user) return {};
+export async function fetchDashboardContext() {
+  const { supabase, user } = await getPageSession();
+  if (!user) throw new Error('Not authenticated');
 
-  const { data, error } = await supabase
-    .from('sales_settings')
-    .select('settings')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  if (error) {
-    console.error('[fetchSettingsAction] Error fetching settings:', error);
-    return {};
+  const { data, error } = await supabase.rpc('get_sales_dashboard_context');
+  if (!error && Array.isArray(data?.options)) {
+    return {
+      initialOptions: (data.options as OptionRow[]).map(mapRow),
+      initialSettings: sanitizeSettingsPatch(data.settings),
+      initialSalesInsight: typeof data.summary === 'string' && data.summary.trim() ? data.summary : null,
+    };
   }
-  return sanitizeSettingsPatch(data?.settings);
+
+  // Support deployments where migration 035 has not reached the API yet.
+  if (error?.code !== 'PGRST202') console.error('Failed to load sales dashboard context', error);
+  const [initialOptions, settings, insight] = await Promise.all([
+    fetchOptionsAction(),
+    supabase.from('sales_settings').select('settings').eq('user_id', user.id).maybeSingle(),
+    supabase.from('sales_ai_insights').select('summary').eq('user_id', user.id)
+      .eq('insight_date', getPacificCalendarDate()).maybeSingle(),
+  ]);
+  if (settings.error || insight.error) console.error('Sales dashboard fallback failed', settings.error, insight.error);
+  return {
+    initialOptions,
+    initialSettings: sanitizeSettingsPatch(settings.data?.settings),
+    initialSalesInsight: insight.data?.summary ?? null,
+  };
 }
 
 /**

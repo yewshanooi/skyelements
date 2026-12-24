@@ -162,64 +162,11 @@ function profileFields({ displayName, avatarUrl, systemInstruction }: UserProfil
   return { displayName, avatarUrl, systemInstruction }
 }
 
-export function SettingsDialog({
-  open,
-  onOpenChange,
-  user,
-  signout,
-  onDeleteAllChats,
-  onDeleteAllNotes,
-  onProfileUpdated,
-  onDeleteAccount,
-}: SettingsDialogProps) {
-  const { theme, setTheme } = useTheme()
-  const router = useRouter()
-  const isMobile = useIsMobile()
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-
-  // Profile form and saved state
-  const [form, setForm] = useState(() => profileFields(user))
-  const [saved, setSaved] = useState(form)
-  const [previousUser, setPreviousUser] = useState(user)
-
-  // Reset drafts before rendering a newly received profile.
-  if (previousUser !== user) {
-    setPreviousUser(user)
-    const next = profileFields(user)
-    setForm(next)
-    setSaved(next)
-  }
+function UsageLimits() {
   const [aiDailyUsage, setAiDailyUsage] = useState<AiDailyUsage | null>(null)
   const [resetCountdown, setResetCountdown] = useState("")
 
-  // Status state
-  const [savingProfile, setSavingProfile] = useState(false)
-  const [profileError, setProfileError] = useState<string | null>(null)
-  const [uuidCopied, setUuidCopied] = useState(false)
-
-  // Avatar crop dialog state
-  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null)
-  const [cropDialogOpen, setCropDialogOpen] = useState(false)
-
-  // Confirm dialog state
-  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogType | null>(null)
-  const [deletingAccount, setDeletingAccount] = useState(false)
-  const deletingAccountRef = useRef(false)
-  const [clearingNotes, setClearingNotes] = useState(false)
-  const [clearingChats, setClearingChats] = useState(false)
-  const [signingOut, setSigningOut] = useState(false)
-  const [accountError, setAccountError] = useState<string | null>(null)
-
-  const syncProfile = (updated: UserProfile) => {
-    const next = profileFields(updated)
-    setForm(next)
-    setSaved(next)
-    onProfileUpdated?.(updated)
-  }
-
   useEffect(() => {
-    if (!open) return
-
     let isActive = true
     let isRefreshing = false
     let refreshPending = false
@@ -261,7 +208,91 @@ export function SettingsDialog({
       window.removeEventListener(AI_USAGE_UPDATED_EVENT, refreshUsage)
       window.clearInterval(countdownInterval)
     }
-  }, [open, user.id])
+  }, [])
+
+  return (
+    <>
+      <SettingsSection
+        title="Daily limits"
+        description="Each Skye reply counts once, including tool use. New sales insights count toward Flash Lite."
+      >
+        {Object.entries(AI_DAILY_REQUEST_LIMITS).map(([modelId, { label }]) => {
+          const usage = aiDailyUsage?.[modelId as AiModelId]
+          const percentUsed = usage
+            ? Math.min(100, Math.round((usage.userCount / usage.userLimit) * 100))
+            : null
+          return (
+            <SettingsRow
+              key={label}
+              label={label}
+              action={
+                <span className="text-sm text-muted-foreground">
+                  {percentUsed === null ? "—" : `${percentUsed}% used`}
+                </span>
+              }
+            />
+          )
+        })}
+      </SettingsSection>
+      <p className="text-xs text-muted-foreground">
+        {resetCountdown}
+      </p>
+    </>
+  )
+}
+
+export function SettingsDialog({
+  open,
+  onOpenChange,
+  user,
+  signout,
+  onDeleteAllChats,
+  onDeleteAllNotes,
+  onProfileUpdated,
+  onDeleteAccount,
+}: SettingsDialogProps) {
+  const { theme, setTheme } = useTheme()
+  const router = useRouter()
+  const isMobile = useIsMobile()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Profile form and saved state
+  const [form, setForm] = useState(() => profileFields(user))
+  const [saved, setSaved] = useState(form)
+  const [previousUser, setPreviousUser] = useState(user)
+
+  // Reset drafts before rendering a newly received profile.
+  if (previousUser !== user) {
+    setPreviousUser(user)
+    const next = profileFields(user)
+    setForm(next)
+    setSaved(next)
+  }
+
+  // Status state
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [uuidCopied, setUuidCopied] = useState(false)
+
+  // Avatar crop dialog state
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null)
+  const [cropDialogOpen, setCropDialogOpen] = useState(false)
+
+  // Confirm dialog state
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogType | null>(null)
+  const [deletingAccount, setDeletingAccount] = useState(false)
+  const deletingAccountRef = useRef(false)
+  const [clearingNotes, setClearingNotes] = useState(false)
+  const [clearingChats, setClearingChats] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [accountError, setAccountError] = useState<string | null>(null)
+
+  const syncProfile = (updated: UserProfile) => {
+    const next = profileFields(updated)
+    setForm(next)
+    setSaved(next)
+    onProfileUpdated?.(updated)
+  }
 
   const handleEditAvatarClick = () => {
     setProfileError(null)
@@ -656,35 +687,7 @@ export function SettingsDialog({
       id: "usage",
       label: "Usage limits",
       icon: Gauge,
-      content: (
-        <>
-          <SettingsSection
-            title="Daily limits"
-            description="Your AI usage limit for Skye & Sales Insights. Tool-using responses uses more requests."
-          >
-            {Object.entries(AI_DAILY_REQUEST_LIMITS).map(([modelId, { label }]) => {
-              const usage = aiDailyUsage?.[modelId as AiModelId]
-              const percentUsed = usage
-                ? Math.min(100, Math.round((usage.userCount / usage.userLimit) * 100))
-                : null
-              return (
-                <SettingsRow
-                  key={label}
-                  label={label}
-                  action={
-                    <span className="text-sm text-muted-foreground">
-                      {percentUsed === null ? "—" : `${percentUsed}% used`}
-                    </span>
-                  }
-                />
-              )
-            })}
-          </SettingsSection>
-          <p className="text-xs text-muted-foreground">
-            {resetCountdown}
-          </p>
-        </>
-      ),
+      content: <UsageLimits key={user.id} />,
     },
     {
       id: "data",

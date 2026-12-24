@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getPageSession } from "@/lib/supabase/server";
 import { SkyeClient } from "./skye-client";
 import { getUserProfile } from "@/lib/profile";
 import { loadChatList } from "@/lib/ai/chat-list";
@@ -13,10 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SkyePage() {
-  const supabase = await createClient();
-  const {
-    data: { user: authUser },
-  } = await supabase.auth.getUser();
+  const { supabase, user: authUser } = await getPageSession();
 
   if (!authUser) {
     redirect("/?auth=login&redirectTo=/skye");

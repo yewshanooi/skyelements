@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getPageSession } from "@/lib/supabase/server";
 import { SalesClient } from "@/app/sales/sales-client";
 import { salesViewPath } from "@/app/sales/lib/filters";
 import { isViewMode } from "@/app/sales/types";
-import { fetchSalesAction, fetchOptionsAction, fetchSettingsAction } from "@/app/sales/actions";
-import { getPacificCalendarDate } from "@/lib/ai/models";
+import { fetchSalesAction, fetchDashboardContext } from "@/app/sales/actions";
 
 export const metadata: Metadata = {
   title: "Sales Dashboard",
@@ -26,43 +25,16 @@ export default async function SalesPage({
     redirect(salesViewPath("table", await searchParams));
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getPageSession();
 
   if (!user) {
     const redirectTo = salesViewPath(activeView, await searchParams);
     redirect("/?" + new URLSearchParams({ auth: "login", redirectTo }));
   }
 
-  const savedInsightPromise = (async () => {
-    try {
-      const { data, error } = await supabase
-        .from('sales_ai_insights')
-        .select('summary')
-        .eq('user_id', user.id)
-        .eq('insight_date', getPacificCalendarDate())
-        .maybeSingle();
-
-      if (error) {
-        console.error('[Sales Page] Error loading daily sales insight:', error);
-        return null;
-      }
-      return typeof data?.summary === 'string' && data.summary.trim()
-        ? data.summary
-        : null;
-    } catch (error) {
-      console.error('[Sales Page] Error loading daily sales insight:', error);
-      return null;
-    }
-  })();
-
-  const [initialSales, initialOptions, initialSettings, initialSalesInsight] = await Promise.all([
+  const [initialSales, context] = await Promise.all([
     fetchSalesAction(),
-    fetchOptionsAction(),
-    fetchSettingsAction(),
-    savedInsightPromise,
+    fetchDashboardContext(),
   ]);
 
   return (
@@ -70,9 +42,7 @@ export default async function SalesPage({
       activeView={activeView}
       initialUser={user}
       initialSales={initialSales}
-      initialOptions={initialOptions}
-      initialSettings={initialSettings}
-      initialSalesInsight={initialSalesInsight}
+      {...context}
     />
   );
 }

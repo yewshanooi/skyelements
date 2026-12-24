@@ -2,6 +2,7 @@ import { Type, type FunctionDeclaration } from '@google/genai';
 import { executeSalesMetricsQuery } from '@/app/sales/lib/analytics';
 import {
   type QuerySalesMetricsArgs,
+  type SalesOption,
   DEFAULT_OPTION_COLOR,
   MAX_OPTION_NAME_LENGTH,
   OPTION_TYPES,
@@ -309,6 +310,7 @@ export async function executeAiTool(
   supabase: SupabaseClient,
   userId: string,
   today: string,
+  salesOptions: SalesOption[],
 ): Promise<AiToolResult> {
   try {
     switch (toolName) {
@@ -484,7 +486,7 @@ export async function executeAiTool(
       // --- Sales Handlers ---
       case 'ai_query_sales_metrics': {
         const metricsArgs = args as unknown as QuerySalesMetricsArgs;
-        const result = await executeSalesMetricsQuery(metricsArgs);
+        const result = await executeSalesMetricsQuery(metricsArgs, supabase, salesOptions);
         const heading = result.chartSpec?.title || 'Sales Analytics Report';
 
         return {

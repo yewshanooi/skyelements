@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   SaleItem,
   OptionType,
@@ -11,7 +11,7 @@ import type {
   ChartSpec,
   QueryMetricsResult,
 } from '@/app/sales/types';
-import { loadUserSalesOptions, matchOptionName } from './options';
+import { matchOptionName } from './options';
 
 const VALID_METRICS = new Set<SalesMetric>([
   'revenue',
@@ -431,6 +431,8 @@ function computeDeterministicAggregation(
  */
 export async function executeSalesMetricsQuery(
   args: QuerySalesMetricsArgs,
+  supabase: SupabaseClient | null,
+  userOptions: SalesOption[],
   snapshotFallback?: SaleItem[]
 ): Promise<QueryMetricsResult> {
   const metrics = sanitizeMetrics(args.metrics);
@@ -438,19 +440,6 @@ export async function executeSalesMetricsQuery(
   const limit = sanitizeLimit(args.limit);
   const orderBy = sanitizeSortOrder(args.order_by);
   const filters = args.filters;
-
-  // Resolve the signed-in user first so filter values can be matched to their own options
-  let user: { id?: string } | null = null;
-  let supabase: Awaited<ReturnType<typeof createClient>> | null = null;
-  try {
-    supabase = await createClient();
-    const { data: authData } = await supabase.auth.getUser();
-    user = authData?.user ?? null;
-  } catch {
-    user = null;
-  }
-  const userOptions: SalesOption[] =
-    user?.id && supabase ? await loadUserSalesOptions(supabase, user.id) : [];
 
   const targetCategories = parseMultiFilter(filters?.category, filters?.categories).map((v) =>
     canonicalizeOption(userOptions, 'category', v)
@@ -502,7 +491,7 @@ export async function executeSalesMetricsQuery(
   let dataRows: Array<Record<string, unknown>> = [];
   let executionSource: 'postgres_rpc' | 'snapshot_fallback' = 'postgres_rpc';
 
-  if (user && supabase) {
+  if (supabase) {
     // 1. Primary: Server-side PostgreSQL RPC
     try {
       // For multi-value comparisons, pass null to RPC so PostgreSQL groups by dimension without filtering out compared items
