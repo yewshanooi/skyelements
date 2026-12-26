@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { ListOrdered as LucideListOrdered } from "lucide-react";
 
 export function NumberedListPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "numbered-list",
-        label: t.numberedListBlock,
+        label: "Numbered List",
         icon: <LucideListOrdered className="text-muted-foreground" />,
         keywords: ["numbered list", "ordered list", "ol"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function NumberedListPickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

@@ -14,7 +14,6 @@ import { $findTableNode, INSERT_TABLE_COMMAND } from "@lexical/table";
 
 import { cn } from "cn";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Table as LucideTable } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import {
@@ -112,7 +111,6 @@ function TableGridPicker({
 export function InsertTablePlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t, dir } = useTranslation();
   const [open, setOpen] = useState(false);
 
   const onSelect = useCallback(
@@ -133,7 +131,7 @@ export function InsertTablePlugin() {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.insertTable}
+                  aria-label="Table"
                   disabled={!isEditable}
                 >
                   <LucideTable />
@@ -142,9 +140,9 @@ export function InsertTablePlugin() {
             />
           }
         />
-        <TooltipContent>{t.insertTable}</TooltipContent>
+        <TooltipContent>Table</TooltipContent>
       </Tooltip>
-      <PopoverContent dir={dir} align="start" className="w-auto">
+      <PopoverContent align="start" className="w-auto">
         <TableGridPicker onSelect={onSelect} />
       </PopoverContent>
     </Popover>

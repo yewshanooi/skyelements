@@ -31,7 +31,6 @@ import { useLexicalNodeSelection } from "@lexical/react/useLexicalNodeSelection"
 import { cn } from "cn";
 import { setHours, setMinutes } from "date-fns";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Calendar } from "@/components/editor/ui/calendar";
 import { Checkbox } from "@/components/editor/ui/checkbox";
 import { Field, FieldLabel } from "@/components/editor/ui/field";
@@ -165,7 +164,6 @@ function DateTimeComponent({
   nodeKey: NodeKey;
 }): JSX.Element {
   const [editor] = useLexicalComposerContext();
-  const { t, dir, language } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [selected, setSelected] = useState(dateTime);
   const [month, setMonth] = useState<Date | undefined>(dateTime ?? new Date());
@@ -264,7 +262,7 @@ function DateTimeComponent({
             )}
           >
             {dateTime
-              ? new Intl.DateTimeFormat(language, {
+              ? new Intl.DateTimeFormat("en", {
                   weekday: "short",
                   day: "2-digit",
                   month: "short",
@@ -274,7 +272,7 @@ function DateTimeComponent({
           </span>
         }
       />
-      <PopoverContent dir={dir} align="start" className="w-auto gap-0 p-0">
+      <PopoverContent align="start" className="w-auto gap-0 p-0">
         <Calendar
           mode="single"
           captionLayout="dropdown"
@@ -296,7 +294,7 @@ function DateTimeComponent({
                 checked={includeTime}
                 onCheckedChange={handleIncludeTimeChange}
               />
-              {t.dateTimeTime}
+              Time
             </FieldLabel>
             <InputGroup>
               <InputGroupInput

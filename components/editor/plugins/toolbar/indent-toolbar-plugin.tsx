@@ -4,7 +4,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { useFormatStateValue } from "@/components/editor/extensions/format-state";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   IndentDecrease as LucideIndentDecrease,
   IndentIncrease as LucideIndentIncrease,
@@ -19,7 +18,6 @@ import {
 
 export function IndentToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const indent = useFormatStateValue("indent");
   const isEditable = useLexicalEditable();
 
@@ -31,7 +29,7 @@ export function IndentToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.outdent}
+              aria-label="Outdent"
               disabled={!isEditable || indent === 0}
               onClick={() => {
                 editor.dispatchCommand(OUTDENT_CONTENT_COMMAND, undefined);
@@ -41,7 +39,7 @@ export function IndentToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.outdent}</TooltipContent>
+        <TooltipContent>Outdent</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
@@ -49,7 +47,7 @@ export function IndentToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.indent}
+              aria-label="Indent"
               disabled={!isEditable}
               onClick={() => {
                 editor.dispatchCommand(INDENT_CONTENT_COMMAND, undefined);
@@ -59,7 +57,7 @@ export function IndentToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.indent}</TooltipContent>
+        <TooltipContent>Indent</TooltipContent>
       </Tooltip>
     </ButtonGroup>
   );

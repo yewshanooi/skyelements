@@ -6,7 +6,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { INSERT_TWEET_COMMAND } from "@/components/editor/extensions/twitter";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { MessageSquareQuote as LucideMessageSquareQuote } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { Input } from "@/components/editor/ui/input";
@@ -36,7 +35,6 @@ export function parseTweetID(url: string): string | null {
 export function InsertTwitterPlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t, dir } = useTranslation();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const tweetID = parseTweetID(url);
@@ -71,7 +69,7 @@ export function InsertTwitterPlugin() {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.insertTweet}
+                  aria-label="X (Twitter)"
                   disabled={!isEditable}
                 >
                   <LucideMessageSquareQuote />
@@ -80,13 +78,13 @@ export function InsertTwitterPlugin() {
             />
           }
         />
-        <TooltipContent>{t.insertTweet}</TooltipContent>
+        <TooltipContent>X (Twitter)</TooltipContent>
       </Tooltip>
-      <PopoverContent dir={dir} align="start" className="w-72">
+      <PopoverContent align="start" className="w-72">
         <div className="flex flex-col gap-2">
           <Input
             dir="ltr"
-            placeholder={t.tweetUrlPlaceholder}
+            placeholder="Paste an X post link"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             onKeyDown={(event) => {
@@ -97,7 +95,7 @@ export function InsertTwitterPlugin() {
             }}
           />
           <Button size="sm" disabled={!tweetID} onClick={onSubmit}>
-            {t.embedTweet}
+            Embed post
           </Button>
         </div>
       </PopoverContent>

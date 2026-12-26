@@ -16,7 +16,6 @@ import {
   $createMentionNode,
   MentionNode,
 } from "@/components/editor/nodes/mention-node";
-import { useLanguage } from "@/components/editor/plugins/i18n-plugin";
 import { User as LucideUser } from "lucide-react";
 import {
   Command,
@@ -105,7 +104,6 @@ class MentionTypeaheadOption extends MenuOption {
 
 export function MentionPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { dir } = useLanguage();
   const [queryString, setQueryString] = useState<string | null>(null);
 
   const results = useMemo(() => {
@@ -181,7 +179,6 @@ export function MentionPlugin() {
         anchorElementRef.current && options.length > 0 ? (
           <Popover open>
             <PopoverPrimitive.Portal
-              dir={dir}
               container={anchorElementRef.current}
             >
               <PopoverTrigger
@@ -194,7 +191,6 @@ export function MentionPlugin() {
                 }
               />
               <PopoverContent
-                dir={dir}
                 side="bottom"
                 align="start"
                 sideOffset={6}

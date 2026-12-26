@@ -17,7 +17,6 @@ import {
 import { $isAutoLinkNode, $isLinkNode } from "@lexical/link";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Clipboard as LucideClipboard,
   ClipboardType as LucideClipboardType,
@@ -36,7 +35,6 @@ import {
 
 export function ContextMenuPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t, dir } = useTranslation();
   const triggerRef = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<{ key: string; isLink: boolean } | null>(
     null,
@@ -117,10 +115,10 @@ export function ContextMenuPlugin() {
           new ClipboardEvent("paste", { clipboardData: data }),
         );
       } catch {
-        window.alert(t.clipboardNotAllowed);
+        window.alert("Not allowed to paste from clipboard.");
       }
     },
-    [editor, t],
+    [editor],
   );
 
   const deleteBlock = useCallback(() => {
@@ -152,12 +150,12 @@ export function ContextMenuPlugin() {
   return (
     <ContextMenu>
       <ContextMenuTrigger ref={triggerRef} className="hidden" />
-      <ContextMenuContent dir={dir} className="w-52">
+      <ContextMenuContent className="w-52">
         {target?.isLink && (
           <>
             <ContextMenuItem onClick={removeLink}>
               <LucideLink2Off />
-              {t.removeLink}
+              Remove link
             </ContextMenuItem>
             <ContextMenuSeparator />
           </>
@@ -166,26 +164,26 @@ export function ContextMenuPlugin() {
           onClick={() => editor.dispatchCommand(CUT_COMMAND, null)}
         >
           <LucideScissors />
-          {t.cut}
+          Cut
         </ContextMenuItem>
         <ContextMenuItem
           onClick={() => editor.dispatchCommand(COPY_COMMAND, null)}
         >
           <LucideCopy />
-          {t.copy}
+          Copy
         </ContextMenuItem>
         <ContextMenuItem onClick={() => pasteFromClipboard(false)}>
           <LucideClipboard />
-          {t.paste}
+          Paste
         </ContextMenuItem>
         <ContextMenuItem onClick={() => pasteFromClipboard(true)}>
           <LucideClipboardType />
-          {t.pasteAsPlainText}
+          Paste as plain text
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" onClick={deleteBlock}>
           <LucideTrash2 />
-          {t.deleteBlock}
+          Delete block
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

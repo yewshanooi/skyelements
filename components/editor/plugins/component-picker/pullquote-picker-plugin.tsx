@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Quote as LucideQuote } from "lucide-react";
 
 export function PullQuotePickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "pullquote",
-        label: t.insertPullQuote,
+        label: "Pull quote",
         icon: <LucideQuote className="text-muted-foreground" />,
         keywords: ["pullquote", "pull", "quote", "citation", "blockquote"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function PullQuotePickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

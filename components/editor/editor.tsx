@@ -77,7 +77,7 @@ import { PullQuotePickerPlugin } from "@/components/editor/plugins/component-pic
 import { QuotePickerPlugin } from "@/components/editor/plugins/component-picker/quote-picker-plugin";
 import { ReviewPickerPlugin } from "@/components/editor/plugins/component-picker/review-picker-plugin";
 import { TablePickerPlugin } from "@/components/editor/plugins/component-picker/table-picker-plugin";
-import { ContentEditable } from "@/components/editor/plugins/content-editable";
+import { ContentEditable, draggableContentPadding } from "@/components/editor/plugins/content-editable";
 import { ContextMenuPlugin } from "@/components/editor/plugins/context-menu-plugin";
 import { ReactFindReplaceExtension } from "@/components/editor/plugins/decorator/find-replace-panel";
 import { ReactReviewExtension } from "@/components/editor/plugins/decorator/review-plugin";
@@ -87,7 +87,6 @@ import { FloatingToolbarPlugin } from "@/components/editor/plugins/floating/floa
 import { LinkEditorPlugin } from "@/components/editor/plugins/floating/link-editor-plugin";
 import { RubyEditorPlugin } from "@/components/editor/plugins/floating/ruby-editor-plugin";
 import { TableHoverActionsPlugin } from "@/components/editor/plugins/floating/table-hover-actions-plugin";
-import { useLanguage } from "@/components/editor/plugins/i18n-plugin";
 import { MentionPlugin } from "@/components/editor/plugins/mention-plugin";
 import { BlockFormatToolbarPlugin } from "@/components/editor/plugins/toolbar/block-format-toolbar-plugin";
 import { ClearToolbarPlugin } from "@/components/editor/plugins/toolbar/clear-toolbar-plugin";
@@ -105,13 +104,13 @@ import { Toolbar } from "@/components/editor/plugins/toolbar/toolbar-plugin";
 import { editorTheme } from "@/components/editor/theme";
 import { EDITOR_TRANSFORMERS } from "@/components/editor/transformers";
 import { TooltipProvider } from "@/components/editor/ui/tooltip";
-import { TableOfContentsPlugin } from "@/components/editor/plugins/table-of-contents-plugin";
-import { DirectionProvider } from "@/components/editor/ui/direction";
 
 function NoteEditor({
+  children,
   editorSerializedState,
   onChange,
 }: {
+  children: React.ReactNode;
   editorSerializedState?: SerializedEditorState;
   onChange: (state: EditorState) => void;
 }) {
@@ -173,101 +172,110 @@ function NoteEditor({
     <TooltipProvider>
       <LexicalExtensionComposer extension={app} contentEditable={null}>
         <OnChangePlugin ignoreSelectionChange onChange={onChange} />
-        <EditorWrapper>
-          <Toolbar className="sticky top-0 z-10 bg-background">
+        <div className="relative flex h-full min-w-0 flex-col">
+          <Toolbar>
             <FindReplaceToolbarPlugin />
             <HistoryToolbarPlugin />
             <BlockFormatToolbarPlugin />
-            <FontFamilyToolbarPlugin />
-            <FontSizeToolbarPlugin />
-            <ColorToolbarPlugin />
-            <TextFormatToolbarPlugin />
-            <ElementFormatToolbarPlugin />
-            <IndentToolbarPlugin />
-            <BlockInsert>
-              <InsertCodeBlockPlugin />
-              <InsertColumnsPlugin />
-              <InsertEmojiPlugin />
-              <InsertEquationPlugin />
-              <InsertHorizontalRulePlugin />
-              <InsertImagePlugin />
-              <InsertTablePlugin />
-              <InsertYouTubePlugin />
-              <InsertFigmaPlugin />
-              <InsertTwitterPlugin />
-            </BlockInsert>
-            <ClearToolbarPlugin />
-            <ImportExportToolbarPlugin transformers={EDITOR_TRANSFORMERS} />
+            <div className="hidden max-md:contents @min-[29rem]:contents group-data-[expanded=true]/tools:contents">
+              <FontFamilyToolbarPlugin />
+            </div>
+            <div className="hidden max-md:contents @min-[36rem]:contents group-data-[expanded=true]/tools:contents">
+              <FontSizeToolbarPlugin />
+            </div>
+            <div className="hidden max-md:contents @min-[40rem]:contents group-data-[expanded=true]/tools:contents">
+              <ColorToolbarPlugin />
+            </div>
+            <div className="hidden max-md:contents @min-[48rem]:contents group-data-[expanded=true]/tools:contents">
+              <TextFormatToolbarPlugin formats="basic" />
+            </div>
+            <div className="hidden max-md:contents @min-[62rem]:contents group-data-[expanded=true]/tools:contents">
+              <TextFormatToolbarPlugin formats="advanced" />
+            </div>
+            <div className="hidden max-md:contents @min-[74rem]:contents group-data-[expanded=true]/tools:contents">
+              <ElementFormatToolbarPlugin />
+            </div>
+            <div className="hidden max-md:contents @min-[78rem]:contents group-data-[expanded=true]/tools:contents">
+              <IndentToolbarPlugin />
+            </div>
+            <div className="hidden max-md:contents group-data-[expanded=true]/tools:contents">
+              <BlockInsert className="md:max-w-full md:flex-wrap">
+                <InsertCodeBlockPlugin />
+                <InsertColumnsPlugin />
+                <InsertEmojiPlugin />
+                <InsertEquationPlugin />
+                <InsertHorizontalRulePlugin />
+                <InsertImagePlugin />
+                <InsertTablePlugin />
+                <InsertYouTubePlugin />
+                <InsertFigmaPlugin />
+                <InsertTwitterPlugin />
+              </BlockInsert>
+              <ClearToolbarPlugin />
+              <ImportExportToolbarPlugin transformers={EDITOR_TRANSFORMERS} />
+            </div>
           </Toolbar>
-          <TableOfContentsPlugin />
-          <div className="relative min-w-0 flex-1">
-            <ContentEditable
-              placeholder="Press / for commands…"
-              variant="draggable"
-              className="min-h-[45vh]"
-              aria-label="Note content"
-            />
-            <DraggableBlockPlugin />
-            <FloatingToolbarPlugin>
-              <LinkToolbarPlugin />
-              <RubyToolbarPlugin />
-            </FloatingToolbarPlugin>
-            <LinkEditorPlugin />
-            <RubyEditorPlugin />
-            <TableHoverActionsPlugin />
-            <EmojiPickerPlugin />
-            <MentionPlugin />
-            <AutoEmbedPlugin />
-            <ContextMenuPlugin />
-            <ComponentPicker>
-              <ParagraphPickerPlugin />
-              <HeadingPickerPlugin />
-              <TablePickerPlugin />
-              <NumberedListPickerPlugin />
-              <BulletedListPickerPlugin />
-              <CheckListPickerPlugin />
-              <QuotePickerPlugin />
-              <CodePickerPlugin />
-              <DividerPickerPlugin />
-              <ColumnsPickerPlugin />
-              <ImagePickerPlugin />
-              <CardPickerPlugin />
-              <CollapsiblePickerPlugin />
-              <DateTimePickerPlugin />
-              <PullQuotePickerPlugin />
-              <ReviewPickerPlugin />
-              <PollPickerPlugin />
-            </ComponentPicker>
+          <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin md:px-4 md:scrollbar-gutter-stable">
+            {/* Match Skye's text column while reserving space for the block handles. */}
+            <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col pt-6 pb-12 md:max-w-[50rem] md:pt-12">
+              <div className={draggableContentPadding}>
+                {children}
+              </div>
+              <div className="relative mt-4 min-w-0 flex-1">
+                <ContentEditable
+                  placeholder="Press / for commands…"
+                  variant="draggable"
+                  className="min-h-[45vh]"
+                  aria-label="Note content"
+                />
+                <DraggableBlockPlugin />
+                <FloatingToolbarPlugin>
+                  <LinkToolbarPlugin />
+                  <RubyToolbarPlugin />
+                </FloatingToolbarPlugin>
+                <LinkEditorPlugin />
+                <RubyEditorPlugin />
+                <TableHoverActionsPlugin />
+                <EmojiPickerPlugin />
+                <MentionPlugin />
+                <AutoEmbedPlugin />
+                <ContextMenuPlugin />
+                <ComponentPicker>
+                  <ParagraphPickerPlugin />
+                  <HeadingPickerPlugin />
+                  <TablePickerPlugin />
+                  <NumberedListPickerPlugin />
+                  <BulletedListPickerPlugin />
+                  <CheckListPickerPlugin />
+                  <QuotePickerPlugin />
+                  <CodePickerPlugin />
+                  <DividerPickerPlugin />
+                  <ColumnsPickerPlugin />
+                  <ImagePickerPlugin />
+                  <CardPickerPlugin />
+                  <CollapsiblePickerPlugin />
+                  <DateTimePickerPlugin />
+                  <PullQuotePickerPlugin />
+                  <ReviewPickerPlugin />
+                  <PollPickerPlugin />
+                </ComponentPicker>
+              </div>
+            </div>
           </div>
-          <ActivityBar>
-            <div className="flex items-center gap-3">
+          <ActivityBar className="border-border bg-muted/20">
+            <div className="flex items-center gap-2 sm:gap-3">
               <CountPlugin />
             </div>
-            <div className="ms-auto flex items-center gap-3">
+            <div className="ms-auto flex items-center gap-1 sm:gap-3">
               <SpeechToTextPlugin />
               <ReadOnlyTogglePlugin />
               <ShortcutPlugin />
             </div>
           </ActivityBar>
-        </EditorWrapper>
+        </div>
       </LexicalExtensionComposer>
     </TooltipProvider>
   );
 }
 
 export const Editor = memo(NoteEditor);
-
-function EditorWrapper({ children }: { children: React.ReactNode }) {
-  const { language, dir } = useLanguage();
-  return (
-    <DirectionProvider direction={dir}>
-      <div
-        dir={dir}
-        lang={language}
-        className="relative flex min-h-0 w-full flex-1 flex-col min-w-0 rounded-lg border border-input"
-      >
-        {children}
-      </div>
-    </DirectionProvider>
-  );
-}

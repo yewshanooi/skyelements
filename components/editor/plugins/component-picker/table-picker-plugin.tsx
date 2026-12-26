@@ -8,7 +8,6 @@ import {
   useComponentPickerItems,
   useComponentPickerQuery,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Table as LucideTable } from "lucide-react";
 
 const FULL_TABLE_REGEX = /^([1-9]|10)x([1-9]|10)$/;
@@ -16,14 +15,13 @@ const PARTIAL_TABLE_REGEX = /^([1-9]|10)x?$/;
 
 export function TablePickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const queryString = useComponentPickerQuery();
 
   const items = useMemo<ComponentPickerItem[]>(() => {
     const items: ComponentPickerItem[] = [
       {
         value: "table",
-        label: t.insertTable,
+        label: "Table",
         icon: <LucideTable className="text-muted-foreground" />,
         keywords: ["table", "grid", "spreadsheet", "rows", "columns"],
         onSelect: () => insertTable(editor, 3, 3),
@@ -46,7 +44,7 @@ export function TablePickerPlugin() {
     for (const { rows, columns } of sizes) {
       items.push({
         value: `table-${rows}x${columns}`,
-        label: `${rows}x${columns} ${t.insertTable}`,
+        label: `${rows}x${columns} Table`,
         icon: <LucideTable className="text-muted-foreground" />,
         keywords: ["table", `${rows}x${columns}`],
         onSelect: () => insertTable(editor, rows, columns),
@@ -54,7 +52,7 @@ export function TablePickerPlugin() {
     }
 
     return items;
-  }, [editor, t, queryString]);
+  }, [editor, queryString]);
 
   useComponentPickerItems(items);
 

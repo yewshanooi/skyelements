@@ -10,18 +10,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { TextQuote as LucideTextQuote } from "lucide-react";
 
 export function QuotePickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "quote",
-        label: t.quote,
+        label: "Quote",
         icon: <LucideTextQuote className="text-muted-foreground" />,
         keywords: ["quote", "block quote", "blockquote"],
         onSelect: () =>
@@ -31,7 +29,7 @@ export function QuotePickerPlugin() {
           }),
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

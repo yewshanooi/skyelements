@@ -23,7 +23,6 @@ import {
 import { cn } from "cn";
 import { createPortal } from "react-dom";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Plus as LucidePlus, Trash2 as LucideTrash2 } from "lucide-react";
 
 type ActionsPosition = { x: number; y: number; canDelete: boolean };
@@ -74,7 +73,6 @@ function getClosestTopCell(
 export function TableHoverActionsPlugin() {
   const [editor, { getTheme }] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t } = useTranslation();
   const [columnPosition, setColumnPosition] = useState<ActionsPosition | null>(
     null,
   );
@@ -238,8 +236,8 @@ export function TableHoverActionsPlugin() {
         >
           <button
             type="button"
-            aria-label={t.addTableColumn}
-            title={t.addTableColumn}
+            aria-label="Add column"
+            title="Add column"
             className={BUTTON_CLASSNAME}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() =>
@@ -251,8 +249,8 @@ export function TableHoverActionsPlugin() {
           {columnPosition.canDelete ? (
             <button
               type="button"
-              aria-label={t.deleteTableColumn}
-              title={t.deleteTableColumn}
+              aria-label="Delete column"
+              title="Delete column"
               className={cn(BUTTON_CLASSNAME, "hover:text-destructive")}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() =>
@@ -272,8 +270,8 @@ export function TableHoverActionsPlugin() {
         >
           <button
             type="button"
-            aria-label={t.addTableRow}
-            title={t.addTableRow}
+            aria-label="Add row"
+            title="Add row"
             className={BUTTON_CLASSNAME}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => withCell(rowCellRef, $insertTableRowAtSelection)}
@@ -283,8 +281,8 @@ export function TableHoverActionsPlugin() {
           {rowPosition.canDelete ? (
             <button
               type="button"
-              aria-label={t.deleteTableRow}
-              title={t.deleteTableRow}
+              aria-label="Delete row"
+              title="Delete row"
               className={cn(BUTTON_CLASSNAME, "hover:text-destructive")}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => withCell(rowCellRef, $deleteTableRowAtSelection)}

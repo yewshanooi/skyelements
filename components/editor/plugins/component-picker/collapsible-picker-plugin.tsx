@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { ListCollapse as LucideListCollapse } from "lucide-react";
 
 export function CollapsiblePickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "collapsible",
-        label: t.insertCollapsible,
+        label: "Collapsible",
         icon: <LucideListCollapse className="text-muted-foreground" />,
         keywords: ["collapse", "collapsible", "toggle", "details", "accordion"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function CollapsiblePickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

@@ -6,7 +6,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { INSERT_FIGMA_COMMAND } from "@/components/editor/extensions/figma";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Frame as LucideFrame } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { Input } from "@/components/editor/ui/input";
@@ -36,7 +35,6 @@ export function parseFigmaDocumentID(url: string): string | null {
 export function InsertFigmaPlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t, dir } = useTranslation();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const documentID = parseFigmaDocumentID(url);
@@ -71,7 +69,7 @@ export function InsertFigmaPlugin() {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.insertFigma}
+                  aria-label="Figma"
                   disabled={!isEditable}
                 >
                   <LucideFrame />
@@ -80,13 +78,13 @@ export function InsertFigmaPlugin() {
             />
           }
         />
-        <TooltipContent>{t.insertFigma}</TooltipContent>
+        <TooltipContent>Figma</TooltipContent>
       </Tooltip>
-      <PopoverContent dir={dir} align="start" className="w-72">
+      <PopoverContent align="start" className="w-72">
         <div className="flex flex-col gap-2">
           <Input
             dir="ltr"
-            placeholder={t.figmaUrlPlaceholder}
+            placeholder="Paste a Figma link"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             onKeyDown={(event) => {
@@ -97,7 +95,7 @@ export function InsertFigmaPlugin() {
             }}
           />
           <Button size="sm" disabled={!documentID} onClick={onSubmit}>
-            {t.embedFigma}
+            Embed design
           </Button>
         </div>
       </PopoverContent>

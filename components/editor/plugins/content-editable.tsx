@@ -1,8 +1,3 @@
-import { useEffect } from "react";
-
-import { $getRoot, HISTORY_MERGE_TAG } from "lexical";
-
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   type ContentEditableElementProps,
   ContentEditable as LexicalContentEditable,
@@ -10,8 +5,6 @@ import {
 
 import { type VariantProps, cva } from "class-variance-authority";
 import { cn } from "cn";
-
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 
 // Lexical positions the block menu 4px from the left edge.
 export const draggableContentPadding = "pl-14 pr-3 md:px-12";
@@ -60,18 +53,7 @@ export function ContentEditable({
     placeholder?: string;
     placeholderClassName?: string;
   }) {
-  const [editor] = useLexicalComposerContext();
-  const { dir, t } = useTranslation();
-  const placeholderText = placeholder ?? t.typeSomething;
-
-  useEffect(() => {
-    editor.update(
-      () => {
-        $getRoot().setDirection(dir);
-      },
-      { tag: HISTORY_MERGE_TAG },
-    );
-  }, [editor, dir]);
+  const placeholderText = placeholder ?? "Type something...";
 
   return (
     <LexicalContentEditable

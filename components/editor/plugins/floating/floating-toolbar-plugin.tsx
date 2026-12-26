@@ -28,7 +28,6 @@ import {
   hideFloatingAnchor,
   setFloatingAnchorRect,
 } from "@/components/editor/plugins/floating/floating-utils";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { TextFormatToolbarPlugin } from "@/components/editor/plugins/toolbar/text-format-toolbar-plugin";
 import {
   Popover,
@@ -47,7 +46,6 @@ function FloatingToolbar({
 }) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
-  const { t, dir } = useTranslation();
 
   const setPopupRefs = useCallback(
     (elem: HTMLDivElement | null) => {
@@ -165,9 +163,8 @@ function FloatingToolbar({
         className="pointer-events-none fixed top-0 left-0 opacity-0"
         style={{ transform: "translate(-10000px, -10000px)" }}
       />
-      <PopoverPrimitive.Portal dir={dir}>
+      <PopoverPrimitive.Portal>
         <PopoverContent
-          dir={dir}
           ref={setPopupRefs}
           side="top"
           align="start"
@@ -175,7 +172,7 @@ function FloatingToolbar({
           initialFocus={false}
           finalFocus={false}
           role="toolbar"
-          aria-label={t.textFormatToolbar}
+          aria-label="Text formatting"
           className="w-auto min-w-0 flex-row items-center gap-1 p-1"
         >
           {children}

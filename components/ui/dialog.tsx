@@ -67,21 +67,29 @@ function DialogContent({
         {...props}
       >
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
-              variant="ghost"
-              className="absolute top-2 right-2"
-              size="icon-sm"
-            >
-              <XIcon
-              />
-              <span className="sr-only">Close</span>
-            </Button>
-          </DialogPrimitive.Close>
-        )}
+        {showCloseButton && <DialogCloseButton className="absolute top-2 right-2" />}
       </DialogPrimitive.Content>
     </DialogPortal>
+  )
+}
+
+function DialogCloseButton({ className }: { className: string }) {
+  return (
+    <DialogClose asChild>
+      <Button variant="ghost" className={className} size="icon-sm">
+        <XIcon />
+        <span className="sr-only">Close</span>
+      </Button>
+    </DialogClose>
+  )
+}
+
+function DialogTitleRow({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <DialogTitle className="text-base font-medium">{children}</DialogTitle>
+      <DialogCloseButton className="-mr-2 shrink-0" />
+    </div>
   )
 }
 
@@ -164,5 +172,6 @@ export {
   DialogOverlay,
   DialogPortal,
   DialogTitle,
+  DialogTitleRow,
   DialogTrigger,
 }

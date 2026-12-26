@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Star as LucideStar } from "lucide-react";
 
 export function ReviewPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "review",
-        label: t.insertReview,
+        label: "Review",
         icon: <LucideStar className="text-muted-foreground" />,
         keywords: ["review", "rating", "stars", "testimonial"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function ReviewPickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

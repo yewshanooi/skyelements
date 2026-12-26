@@ -5,12 +5,10 @@ import { $getRoot, $getSelection } from "lexical";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 
 import { INSERT_LAYOUT_COMMAND } from "@/components/editor/extensions/layout";
-import type { Locale } from "@/components/editor/locales";
 import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Columns2 as LucideColumns2,
   Columns3 as LucideColumns3,
@@ -19,25 +17,25 @@ import {
 
 const COLUMN_ITEMS: {
   value: string;
-  labelKey: keyof Locale;
+  label: string;
   icon: ReactNode;
   templateColumns: string;
 }[] = [
   {
     value: "columns-one",
-    labelKey: "columnsOne",
+    label: "One column",
     icon: <LucideRectangleVertical className="text-muted-foreground" />,
     templateColumns: "1fr",
   },
   {
     value: "columns-two",
-    labelKey: "columnsTwo",
+    label: "Two columns",
     icon: <LucideColumns2 className="text-muted-foreground" />,
     templateColumns: "1fr 1fr",
   },
   {
     value: "columns-three",
-    labelKey: "columnsThree",
+    label: "Three columns",
     icon: <LucideColumns3 className="text-muted-foreground" />,
     templateColumns: "1fr 1fr 1fr",
   },
@@ -45,13 +43,12 @@ const COLUMN_ITEMS: {
 
 export function ColumnsPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () =>
-      COLUMN_ITEMS.map(({ value, labelKey, icon, templateColumns }) => ({
+      COLUMN_ITEMS.map(({ value, label, icon, templateColumns }) => ({
         value,
-        label: t[labelKey],
+        label,
         icon,
         keywords: ["columns", "layout", "grid"],
         onSelect: () => {
@@ -63,7 +60,7 @@ export function ColumnsPickerPlugin() {
           editor.dispatchCommand(INSERT_LAYOUT_COMMAND, templateColumns);
         },
       })),
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

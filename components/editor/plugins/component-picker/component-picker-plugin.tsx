@@ -20,7 +20,6 @@ import {
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
-import { useLanguage } from "@/components/editor/plugins/i18n-plugin";
 import {
   Command,
   CommandItem,
@@ -80,7 +79,6 @@ class ComponentPickerOption extends MenuOption {
 
 export function ComponentPicker({ children }: { children: React.ReactNode }) {
   const [editor] = useLexicalComposerContext();
-  const { dir } = useLanguage();
   const [queryString, setQueryString] = useState<string | null>(null);
   const [itemsById, setItemsById] = useState(
     () => new Map<string, { order: number; items: ComponentPickerItem[] }>(),
@@ -167,7 +165,6 @@ export function ComponentPicker({ children }: { children: React.ReactNode }) {
           anchorElementRef.current && options.length > 0 ? (
             <Popover open>
               <PopoverPrimitive.Portal
-                dir={dir}
                 container={anchorElementRef.current}
               >
                 <PopoverTrigger
@@ -180,7 +177,6 @@ export function ComponentPicker({ children }: { children: React.ReactNode }) {
                   }
                 />
                 <PopoverContent
-                  dir={dir}
                   side="bottom"
                   align="start"
                   sideOffset={6}
@@ -208,6 +204,7 @@ export function ComponentPicker({ children }: { children: React.ReactNode }) {
                       {options.map((option) => (
                         <CommandItem
                           key={option.key}
+                          className="cursor-pointer"
                           ref={option.setRefElement}
                           value={option.item.value}
                           onSelect={() => selectOptionAndCleanUp(option)}

@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Minus as LucideMinus } from "lucide-react";
 
 export function DividerPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "divider",
-        label: t.insertHorizontalRule,
+        label: "Horizontal rule",
         icon: <LucideMinus className="text-muted-foreground" />,
         keywords: ["horizontal rule", "divider", "hr", "separator"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function DividerPickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

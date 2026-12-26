@@ -4,8 +4,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { INSERT_LAYOUT_COMMAND } from "@/components/editor/extensions/layout";
-import type { Locale } from "@/components/editor/locales";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Columns2 as LucideColumns2 } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import {
@@ -22,14 +20,14 @@ import {
 
 type ColumnOption = {
   value: string;
-  labelKey: keyof Locale;
+  label: string;
   templateColumns: string;
 };
 
 const COLUMN_OPTIONS: ColumnOption[] = [
-  { value: "one", labelKey: "columnsOne", templateColumns: "1fr" },
-  { value: "two", labelKey: "columnsTwo", templateColumns: "1fr 1fr" },
-  { value: "three", labelKey: "columnsThree", templateColumns: "1fr 1fr 1fr" },
+  { value: "one", label: "One column", templateColumns: "1fr" },
+  { value: "two", label: "Two columns", templateColumns: "1fr 1fr" },
+  { value: "three", label: "Three columns", templateColumns: "1fr 1fr 1fr" },
 ];
 
 function insertColumns(editor: LexicalEditor, value: string) {
@@ -48,7 +46,6 @@ function insertColumns(editor: LexicalEditor, value: string) {
 export function InsertColumnsPlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t, dir } = useTranslation();
 
   return (
     <DropdownMenu>
@@ -60,7 +57,7 @@ export function InsertColumnsPlugin() {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.columns}
+                  aria-label="Columns"
                   disabled={!isEditable}
                 >
                   <LucideColumns2 />
@@ -69,15 +66,15 @@ export function InsertColumnsPlugin() {
             />
           }
         />
-        <TooltipContent>{t.columns}</TooltipContent>
+        <TooltipContent>Columns</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent dir={dir}>
-        {COLUMN_OPTIONS.map(({ value, labelKey }) => (
+      <DropdownMenuContent>
+        {COLUMN_OPTIONS.map(({ value, label }) => (
           <DropdownMenuItem
             key={value}
             onClick={() => insertColumns(editor, value)}
           >
-            {t[labelKey]}
+            {label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

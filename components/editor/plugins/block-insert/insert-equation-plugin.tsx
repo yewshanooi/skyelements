@@ -7,7 +7,6 @@ import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { INSERT_EQUATION_COMMAND } from "@/components/editor/extensions/equation";
 import { KatexRenderer } from "@/components/editor/nodes/equation-node";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Radical as LucideRadical } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { Checkbox } from "@/components/editor/ui/checkbox";
@@ -26,7 +25,6 @@ import {
 export function InsertEquationPlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t, dir } = useTranslation();
   const [open, setOpen] = useState(false);
   const [equation, setEquation] = useState("");
   const [inline, setInline] = useState(false);
@@ -62,7 +60,7 @@ export function InsertEquationPlugin() {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.insertEquation}
+                  aria-label="Equation"
                   disabled={!isEditable}
                 >
                   <LucideRadical />
@@ -71,14 +69,14 @@ export function InsertEquationPlugin() {
             />
           }
         />
-        <TooltipContent>{t.insertEquation}</TooltipContent>
+        <TooltipContent>Equation</TooltipContent>
       </Tooltip>
-      <PopoverContent dir={dir} align="start" className="w-80">
+      <PopoverContent align="start" className="w-80">
         <div className="flex flex-col gap-2">
           <Input
             dir="ltr"
             className="font-mono"
-            placeholder={t.equationPlaceholder}
+            placeholder="LaTeX expression"
             value={equation}
             onChange={(event) => setEquation(event.target.value)}
             onKeyDown={(event) => {
@@ -93,7 +91,7 @@ export function InsertEquationPlugin() {
               checked={inline}
               onCheckedChange={(checked) => setInline(checked === true)}
             />
-            {t.equationInline}
+            Inline
           </label>
           {equation.trim() !== "" && (
             <div
@@ -108,7 +106,7 @@ export function InsertEquationPlugin() {
             disabled={equation.trim() === ""}
             onClick={onSubmit}
           >
-            {t.equationInsert}
+            Insert equation
           </Button>
         </div>
       </PopoverContent>

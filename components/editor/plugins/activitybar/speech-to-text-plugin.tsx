@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { COMMAND_PRIORITY_LOW } from "lexical";
 
@@ -10,13 +10,11 @@ import {
   SPEECH_TO_TEXT_COMMAND,
   SUPPORT_SPEECH_RECOGNITION,
 } from "@/components/editor/extensions/speech-to-text";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Mic as LucideMic, MicOff as LucideMicOff } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 
 function SpeechToTextButton() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const [isListening, setIsListening] = useState(false);
 
   useEffect(() => {
@@ -38,8 +36,8 @@ function SpeechToTextButton() {
         "text-muted-foreground",
         isListening && "text-destructive hover:text-destructive",
       )}
-      title={t.speechToText}
-      aria-label={t.speechToText}
+      title="Speech to text"
+      aria-label="Speech to text"
       aria-pressed={isListening}
       onClick={() =>
         editor.dispatchCommand(SPEECH_TO_TEXT_COMMAND, !isListening)
@@ -50,10 +48,17 @@ function SpeechToTextButton() {
   );
 }
 
-export function SpeechToTextPlugin() {
-  const { t } = useTranslation();
+// Speech recognition support is fixed for the lifetime of the page.
+const subscribe = () => () => {};
 
-  if (SUPPORT_SPEECH_RECOGNITION) {
+export function SpeechToTextPlugin() {
+  const supported = useSyncExternalStore(
+    subscribe,
+    () => SUPPORT_SPEECH_RECOGNITION,
+    () => false,
+  );
+
+  if (supported) {
     return <SpeechToTextButton />;
   }
 
@@ -62,8 +67,8 @@ export function SpeechToTextPlugin() {
       variant="ghost"
       size="icon-xs"
       className="text-muted-foreground"
-      title={t.speechToText}
-      aria-label={t.speechToText}
+      title="Speech to text"
+      aria-label="Speech to text"
       disabled
     >
       <LucideMicOff />

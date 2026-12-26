@@ -5,7 +5,6 @@ import {
   FindReplaceExtension,
   TOGGLE_FIND_REPLACE_COMMAND,
 } from "@/components/editor/extensions/find-replace";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { TextSearch as LucideTextSearch } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { ButtonGroup } from "@/components/editor/ui/button-group";
@@ -17,7 +16,6 @@ import {
 
 export function FindReplaceToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const isOpen = useExtensionSignalValue(FindReplaceExtension, "isOpen");
 
   return (
@@ -28,7 +26,7 @@ export function FindReplaceToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.findAndReplace}
+              aria-label="Find and replace"
               aria-haspopup="dialog"
               aria-expanded={isOpen}
               onClick={() => {
@@ -39,7 +37,7 @@ export function FindReplaceToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.findAndReplace}</TooltipContent>
+        <TooltipContent>Find and replace</TooltipContent>
       </Tooltip>
     </ButtonGroup>
   );

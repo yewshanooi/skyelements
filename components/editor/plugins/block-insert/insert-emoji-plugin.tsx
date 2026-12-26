@@ -8,7 +8,6 @@ import {
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Smile as LucideSmile } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import {
@@ -30,7 +29,6 @@ function insertEmojiTrigger(editor: LexicalEditor) {
 export function InsertEmojiPlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t } = useTranslation();
 
   return (
     <Tooltip>
@@ -39,7 +37,7 @@ export function InsertEmojiPlugin() {
           <Button
             variant="outline"
             size="icon-sm"
-            aria-label={t.insertEmoji}
+            aria-label="Emoji"
             disabled={!isEditable}
             onClick={() => insertEmojiTrigger(editor)}
           >
@@ -47,7 +45,7 @@ export function InsertEmojiPlugin() {
           </Button>
         }
       />
-      <TooltipContent>{t.insertEmoji}</TooltipContent>
+      <TooltipContent>Emoji</TooltipContent>
     </Tooltip>
   );
 }

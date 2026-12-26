@@ -10,38 +10,40 @@ export function Toolbar({
   ...props
 }: ComponentProps<"div">) {
   const [expanded, setExpanded] = useState(false);
+  const label = expanded ? "Hide additional tools" : "Show all tools";
 
   return (
     <div
       data-slot="toolbar"
+      role="toolbar"
+      aria-label="Note formatting"
       className={cn(
-        "flex w-full items-start rounded-t-lg border-b bg-muted/30",
+        "min-w-0 shrink-0 overflow-x-auto overscroll-x-contain border-y bg-muted/20 px-3 py-2 scrollbar-thin md:max-h-[35dvh] md:overflow-auto md:px-4",
         className,
       )}
       {...props}
     >
-      <div
-        role="toolbar"
-        className={cn(
-          "relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 py-2 scrollbar-thin [&>*]:shrink-0",
-          expanded && "md:max-h-[35vh] md:flex-wrap md:overflow-y-auto",
-        )}
-      >
-        {children}
+      <div className="flex w-max items-start gap-1 md:w-auto">
+        <div
+          data-expanded={expanded}
+          className="group/tools flex items-center gap-1 md:@container md:min-w-0 md:flex-1 md:flex-wrap"
+        >
+          {children}
+        </div>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          className="ms-auto hidden shrink-0 md:inline-flex"
+          aria-expanded={expanded}
+          aria-label={label}
+          title={label}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <ChevronDown
+            className={cn("transition-transform", expanded && "rotate-180")}
+          />
+        </Button>
       </div>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        className="me-1 mt-2 hidden md:inline-flex"
-        aria-expanded={expanded}
-        aria-label="Show all tools"
-        title="Show all tools"
-        onClick={() => setExpanded(!expanded)}
-      >
-        <ChevronDown
-          className={cn("transition-transform", expanded && "rotate-180")}
-        />
-      </Button>
     </div>
   );
 }

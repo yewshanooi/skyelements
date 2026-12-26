@@ -27,7 +27,6 @@ import {
   TOGGLE_CASE_SENSITIVE_COMMAND,
   TOGGLE_REGEX_COMMAND,
 } from "@/components/editor/extensions/find-replace";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   CaseSensitive as LucideCaseSensitive,
   ChevronDown as LucideChevronDown,
@@ -53,7 +52,6 @@ import {
 
 function FindReplacePanel({ context }: DecoratorComponentProps) {
   const [editor] = context;
-  const { t, dir } = useTranslation();
   const isEditable = useLexicalEditable();
   const isOpen = useExtensionSignalValue(FindReplaceExtension, "isOpen");
   const searchTerm = useExtensionSignalValue(
@@ -122,14 +120,12 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
   const canNavigate = matches.length > 0;
   const canReplace = isEditable && matches.length > 0;
   const statusLabel = regexError
-    ? t.invalidRegex
+    ? "Invalid pattern"
     : searchTerm === ""
       ? null
       : matches.length === 0
-        ? t.noResults
-        : t.matchCount
-            .replace("{current}", String(effectiveIndex + 1))
-            .replace("{total}", String(matches.length));
+        ? "No results"
+        : `${effectiveIndex + 1} of ${matches.length}`;
 
   const rootElement = editor.getRootElement();
   const portalTarget =
@@ -141,35 +137,34 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
   return createPortal(
     <div
       role="dialog"
-      aria-label={t.findAndReplace}
-      dir={dir}
+      aria-label="Find and replace"
       onKeyDown={handlePanelKeyDown}
       className="absolute end-2 top-2 z-50 flex w-80 flex-col gap-2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="ps-1 text-sm font-medium">{t.findAndReplace}</span>
+        <span className="ps-1 text-sm font-medium">Find and replace</span>
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={t.closeFindReplace}
+                aria-label="Close find and replace"
                 onClick={close}
               >
                 <LucideX />
               </Button>
             }
           />
-          <TooltipContent>{t.closeFindReplace}</TooltipContent>
+          <TooltipContent>Close find and replace</TooltipContent>
         </Tooltip>
       </div>
       <InputGroup>
         <InputGroupInput
           ref={findInputRef}
           autoFocus
-          placeholder={t.find}
-          aria-label={t.find}
+          placeholder="Find"
+          aria-label="Find"
           aria-invalid={regexError || undefined}
           value={searchTerm}
           onChange={(event) => {
@@ -192,7 +187,7 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
               render={
                 <InputGroupButton
                   size="icon-xs"
-                  aria-label={t.matchCase}
+                  aria-label="Match case"
                   aria-pressed={caseSensitive}
                   className={cn(
                     caseSensitive && "bg-accent text-accent-foreground",
@@ -208,14 +203,14 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 </InputGroupButton>
               }
             />
-            <TooltipContent>{t.matchCase}</TooltipContent>
+            <TooltipContent>Match case</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger
               render={
                 <InputGroupButton
                   size="icon-xs"
-                  aria-label={t.useRegex}
+                  aria-label="Use regular expression"
                   aria-pressed={isRegex}
                   className={cn(isRegex && "bg-accent text-accent-foreground")}
                   onClick={() => {
@@ -226,14 +221,14 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 </InputGroupButton>
               }
             />
-            <TooltipContent>{t.useRegex}</TooltipContent>
+            <TooltipContent>Use regular expression</TooltipContent>
           </Tooltip>
         </InputGroupAddon>
       </InputGroup>
       <InputGroup>
         <InputGroupInput
-          placeholder={t.replace}
-          aria-label={t.replace}
+          placeholder="Replace"
+          aria-label="Replace"
           disabled={!isEditable}
           value={replaceTerm}
           onChange={(event) => {
@@ -255,7 +250,7 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
               render={
                 <InputGroupButton
                   size="icon-xs"
-                  aria-label={t.replace}
+                  aria-label="Replace"
                   disabled={!canReplace}
                   onClick={() => {
                     editor.dispatchCommand(REPLACE_CURRENT_COMMAND, undefined);
@@ -265,14 +260,14 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 </InputGroupButton>
               }
             />
-            <TooltipContent>{t.replace}</TooltipContent>
+            <TooltipContent>Replace</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger
               render={
                 <InputGroupButton
                   size="icon-xs"
-                  aria-label={t.replaceAll}
+                  aria-label="Replace all"
                   disabled={!canReplace}
                   onClick={() => {
                     editor.dispatchCommand(REPLACE_ALL_COMMAND, undefined);
@@ -282,7 +277,7 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 </InputGroupButton>
               }
             />
-            <TooltipContent>{t.replaceAll}</TooltipContent>
+            <TooltipContent>Replace all</TooltipContent>
           </Tooltip>
         </InputGroupAddon>
       </InputGroup>
@@ -303,7 +298,7 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.previousMatch}
+                  aria-label="Previous match"
                   disabled={!canNavigate}
                   onClick={goToPrevious}
                 >
@@ -311,7 +306,7 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 </Button>
               }
             />
-            <TooltipContent>{t.previousMatch}</TooltipContent>
+            <TooltipContent>Previous match</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger
@@ -319,7 +314,7 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.nextMatch}
+                  aria-label="Next match"
                   disabled={!canNavigate}
                   onClick={goToNext}
                 >
@@ -327,7 +322,7 @@ function FindReplacePanel({ context }: DecoratorComponentProps) {
                 </Button>
               }
             />
-            <TooltipContent>{t.nextMatch}</TooltipContent>
+            <TooltipContent>Next match</TooltipContent>
           </Tooltip>
         </ButtonGroup>
       </div>

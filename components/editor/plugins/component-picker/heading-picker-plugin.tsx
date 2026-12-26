@@ -6,12 +6,10 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { $createHeadingNode, type HeadingTagType } from "@lexical/rich-text";
 import { $setBlocksType } from "@lexical/selection";
 
-import type { Locale } from "@/components/editor/locales";
 import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Heading1 as LucideHeading1,
   Heading2 as LucideHeading2,
@@ -20,35 +18,34 @@ import {
 
 const HEADINGS: {
   tag: HeadingTagType;
-  labelKey: keyof Locale;
+  label: string;
   icon: ReactNode;
 }[] = [
   {
     tag: "h1",
-    labelKey: "heading1",
+    label: "Heading 1",
     icon: <LucideHeading1 className="text-muted-foreground" />,
   },
   {
     tag: "h2",
-    labelKey: "heading2",
+    label: "Heading 2",
     icon: <LucideHeading2 className="text-muted-foreground" />,
   },
   {
     tag: "h3",
-    labelKey: "heading3",
+    label: "Heading 3",
     icon: <LucideHeading3 className="text-muted-foreground" />,
   },
 ];
 
 export function HeadingPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () =>
-      HEADINGS.map(({ tag, labelKey, icon }) => ({
+      HEADINGS.map(({ tag, label, icon }) => ({
         value: tag,
-        label: t[labelKey],
+        label,
         icon,
         keywords: ["heading", "header", tag],
         onSelect: () =>
@@ -57,7 +54,7 @@ export function HeadingPickerPlugin() {
             $setBlocksType(selection, () => $createHeadingNode(tag));
           }),
       })),
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);
