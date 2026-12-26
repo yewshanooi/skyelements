@@ -224,7 +224,6 @@ function NoteEditor({
               <div className="relative mt-4 min-w-0 flex-1">
                 <ContentEditable
                   placeholder="Press / for commands…"
-                  placeholderClassName="top-4.5"
                   variant="draggable"
                   className="min-h-[45vh]"
                   aria-label="Note content"

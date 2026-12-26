@@ -39,6 +39,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTitleRow,
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -1138,10 +1139,10 @@ function AvatarCropDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="p-0 w-[calc(100%-1rem)] sm:max-w-[400px] gap-0 overflow-hidden"
-        showCloseButton
+        showCloseButton={false}
       >
-        <DialogHeader className="px-4 sm:px-5 pt-4 sm:pt-5 pb-2.5 sm:pb-3 border-b">
-          <DialogTitle className="text-base font-medium">Edit profile picture</DialogTitle>
+        <DialogHeader className="border-b px-4 py-3 sm:px-5 sm:py-3.5">
+          <DialogTitleRow>Edit profile picture</DialogTitleRow>
           <DialogDescription className="text-sm text-muted-foreground">
             Drag to reposition, and use the slider to resize.
           </DialogDescription>

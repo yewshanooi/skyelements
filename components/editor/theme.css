@@ -2,6 +2,30 @@
   --lexical-indent-base-value: 32px;
 }
 
+.editor-color-picker .react-colorful__saturation {
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  /* Extend the gradient layers past fractional pixel edges to cover the base hue. */
+  background-size: calc(100% + 2px) calc(100% + 2px);
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.editor-color-picker .react-colorful__hue {
+  height: 12px;
+  border-radius: var(--radius-sm);
+}
+
+.editor-color-picker .react-colorful__hue .react-colorful__interactive {
+  inset-block: -6px;
+}
+
+.editor-color-picker .react-colorful__pointer {
+  width: 16px;
+  height: 16px;
+}
+
 ::highlight(editor-find-match) {
   background-color: rgb(250 204 21 / 0.4);
   color: inherit;
