@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { COMMAND_PRIORITY_LOW } from "lexical";
 
@@ -50,10 +50,18 @@ function SpeechToTextButton() {
   );
 }
 
+// Speech recognition support is fixed for the lifetime of the page.
+const subscribe = () => () => {};
+
 export function SpeechToTextPlugin() {
   const { t } = useTranslation();
+  const supported = useSyncExternalStore(
+    subscribe,
+    () => SUPPORT_SPEECH_RECOGNITION,
+    () => false,
+  );
 
-  if (SUPPORT_SPEECH_RECOGNITION) {
+  if (supported) {
     return <SpeechToTextButton />;
   }
 

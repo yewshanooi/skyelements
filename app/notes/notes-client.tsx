@@ -95,29 +95,23 @@ function NoteClient({ noteId, initialNote, onNoteActivity }: NoteClientProps) {
   if (loading) return <div className="relative h-full"><LoadingBar /></div>;
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto scrollbar-thin pt-4 sm:pt-8 md:pt-12 pb-0 flex flex-col md:scrollbar-gutter-stable">
-        <div className="px-2 sm:px-3 md:px-8 pb-12 flex-1">
-          <div className="w-full max-w-3xl mx-auto space-y-4 md:px-4">
-            <input
-              type="text"
-              maxLength={50}
-              placeholder="New note"
-              value={title}
-              onChange={handleTitleChange}
-              className="pl-2 sm:pl-4 w-full bg-transparent text-2xl sm:text-3xl font-semibold outline-none placeholder:text-muted-foreground/50"
-            />
-            {saveFailed && (
-              <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
-                Changes haven’t been saved.
-                <Button size="sm" variant="outline" onClick={() => void autosave.flush()}>Retry</Button>
-              </div>
-            )}
-            <Editor editorSerializedState={editorState} onChange={handleEditorChange} />
-          </div>
+    <Editor editorSerializedState={editorState} onChange={handleEditorChange}>
+      <input
+        type="text"
+        aria-label="Note title"
+        maxLength={50}
+        placeholder="New note"
+        value={title}
+        onChange={handleTitleChange}
+        className="w-full bg-transparent text-2xl sm:text-3xl font-semibold outline-none placeholder:text-muted-foreground/50"
+      />
+      {saveFailed && (
+        <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+          Changes haven’t been saved.
+          <Button size="sm" variant="outline" onClick={() => void autosave.flush()}>Retry</Button>
         </div>
-      </div>
-    </div>
+      )}
+    </Editor>
   );
 }
 

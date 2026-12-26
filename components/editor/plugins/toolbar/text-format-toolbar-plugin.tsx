@@ -146,10 +146,14 @@ function FormatToggleGroup({
 export function TextFormatToolbarPlugin({
   formats = "all",
 }: {
-  formats?: "basic" | "all";
+  formats?: "basic" | "advanced" | "all";
 }) {
   const groups =
-    formats === "basic" ? FORMAT_GROUPS.slice(0, 1) : FORMAT_GROUPS;
+    formats === "basic"
+      ? FORMAT_GROUPS.slice(0, 1)
+      : formats === "advanced"
+        ? FORMAT_GROUPS.slice(1)
+        : FORMAT_GROUPS;
   return (
     <>
       {groups.map((items, groupIndex) => (

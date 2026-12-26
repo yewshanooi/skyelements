@@ -77,7 +77,7 @@ import { PullQuotePickerPlugin } from "@/components/editor/plugins/component-pic
 import { QuotePickerPlugin } from "@/components/editor/plugins/component-picker/quote-picker-plugin";
 import { ReviewPickerPlugin } from "@/components/editor/plugins/component-picker/review-picker-plugin";
 import { TablePickerPlugin } from "@/components/editor/plugins/component-picker/table-picker-plugin";
-import { ContentEditable } from "@/components/editor/plugins/content-editable";
+import { ContentEditable, draggableContentPadding } from "@/components/editor/plugins/content-editable";
 import { ContextMenuPlugin } from "@/components/editor/plugins/context-menu-plugin";
 import { ReactFindReplaceExtension } from "@/components/editor/plugins/decorator/find-replace-panel";
 import { ReactReviewExtension } from "@/components/editor/plugins/decorator/review-plugin";
@@ -109,9 +109,11 @@ import { TableOfContentsPlugin } from "@/components/editor/plugins/table-of-cont
 import { DirectionProvider } from "@/components/editor/ui/direction";
 
 function NoteEditor({
+  children,
   editorSerializedState,
   onChange,
 }: {
+  children: React.ReactNode;
   editorSerializedState?: SerializedEditorState;
   onChange: (state: EditorState) => void;
 }) {
@@ -174,76 +176,102 @@ function NoteEditor({
       <LexicalExtensionComposer extension={app} contentEditable={null}>
         <OnChangePlugin ignoreSelectionChange onChange={onChange} />
         <EditorWrapper>
-          <Toolbar className="sticky top-0 z-10 bg-background">
+          <Toolbar>
             <FindReplaceToolbarPlugin />
             <HistoryToolbarPlugin />
             <BlockFormatToolbarPlugin />
-            <FontFamilyToolbarPlugin />
-            <FontSizeToolbarPlugin />
-            <ColorToolbarPlugin />
-            <TextFormatToolbarPlugin />
-            <ElementFormatToolbarPlugin />
-            <IndentToolbarPlugin />
-            <BlockInsert>
-              <InsertCodeBlockPlugin />
-              <InsertColumnsPlugin />
-              <InsertEmojiPlugin />
-              <InsertEquationPlugin />
-              <InsertHorizontalRulePlugin />
-              <InsertImagePlugin />
-              <InsertTablePlugin />
-              <InsertYouTubePlugin />
-              <InsertFigmaPlugin />
-              <InsertTwitterPlugin />
-            </BlockInsert>
-            <ClearToolbarPlugin />
-            <ImportExportToolbarPlugin transformers={EDITOR_TRANSFORMERS} />
+            <div className="hidden @min-[29rem]:contents group-data-[expanded=true]/tools:contents">
+              <FontFamilyToolbarPlugin />
+            </div>
+            <div className="hidden @min-[36rem]:contents group-data-[expanded=true]/tools:contents">
+              <FontSizeToolbarPlugin />
+            </div>
+            <div className="hidden @min-[40rem]:contents group-data-[expanded=true]/tools:contents">
+              <ColorToolbarPlugin />
+            </div>
+            <div className="hidden @min-[48rem]:contents group-data-[expanded=true]/tools:contents">
+              <TextFormatToolbarPlugin formats="basic" />
+            </div>
+            <div className="hidden @min-[62rem]:contents group-data-[expanded=true]/tools:contents">
+              <TextFormatToolbarPlugin formats="advanced" />
+            </div>
+            <div className="hidden @min-[74rem]:contents group-data-[expanded=true]/tools:contents">
+              <ElementFormatToolbarPlugin />
+            </div>
+            <div className="hidden @min-[78rem]:contents group-data-[expanded=true]/tools:contents">
+              <IndentToolbarPlugin />
+            </div>
+            <div className="hidden group-data-[expanded=true]/tools:contents">
+              <BlockInsert className="max-w-full flex-wrap">
+                <InsertCodeBlockPlugin />
+                <InsertColumnsPlugin />
+                <InsertEmojiPlugin />
+                <InsertEquationPlugin />
+                <InsertHorizontalRulePlugin />
+                <InsertImagePlugin />
+                <InsertTablePlugin />
+                <InsertYouTubePlugin />
+                <InsertFigmaPlugin />
+                <InsertTwitterPlugin />
+              </BlockInsert>
+              <ClearToolbarPlugin />
+              <ImportExportToolbarPlugin transformers={EDITOR_TRANSFORMERS} />
+            </div>
           </Toolbar>
-          <TableOfContentsPlugin />
-          <div className="relative min-w-0 flex-1">
-            <ContentEditable
-              placeholder="Press / for commands…"
-              variant="draggable"
-              className="min-h-[45vh]"
-              aria-label="Note content"
-            />
-            <DraggableBlockPlugin />
-            <FloatingToolbarPlugin>
-              <LinkToolbarPlugin />
-              <RubyToolbarPlugin />
-            </FloatingToolbarPlugin>
-            <LinkEditorPlugin />
-            <RubyEditorPlugin />
-            <TableHoverActionsPlugin />
-            <EmojiPickerPlugin />
-            <MentionPlugin />
-            <AutoEmbedPlugin />
-            <ContextMenuPlugin />
-            <ComponentPicker>
-              <ParagraphPickerPlugin />
-              <HeadingPickerPlugin />
-              <TablePickerPlugin />
-              <NumberedListPickerPlugin />
-              <BulletedListPickerPlugin />
-              <CheckListPickerPlugin />
-              <QuotePickerPlugin />
-              <CodePickerPlugin />
-              <DividerPickerPlugin />
-              <ColumnsPickerPlugin />
-              <ImagePickerPlugin />
-              <CardPickerPlugin />
-              <CollapsiblePickerPlugin />
-              <DateTimePickerPlugin />
-              <PullQuotePickerPlugin />
-              <ReviewPickerPlugin />
-              <PollPickerPlugin />
-            </ComponentPicker>
+          <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin md:px-4 md:scrollbar-gutter-stable">
+            {/* Match Skye's text column while reserving space for the block handles. */}
+            <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col pt-6 pb-12 md:max-w-[50rem] md:pt-12">
+              <TableOfContentsPlugin />
+              <div className={draggableContentPadding}>
+                {children}
+              </div>
+              <div className="relative mt-4 min-w-0 flex-1">
+                <ContentEditable
+                  placeholder="Press / for commands…"
+                  placeholderClassName="top-4.5"
+                  variant="draggable"
+                  className="min-h-[45vh]"
+                  aria-label="Note content"
+                />
+                <DraggableBlockPlugin />
+                <FloatingToolbarPlugin>
+                  <LinkToolbarPlugin />
+                  <RubyToolbarPlugin />
+                </FloatingToolbarPlugin>
+                <LinkEditorPlugin />
+                <RubyEditorPlugin />
+                <TableHoverActionsPlugin />
+                <EmojiPickerPlugin />
+                <MentionPlugin />
+                <AutoEmbedPlugin />
+                <ContextMenuPlugin />
+                <ComponentPicker>
+                  <ParagraphPickerPlugin />
+                  <HeadingPickerPlugin />
+                  <TablePickerPlugin />
+                  <NumberedListPickerPlugin />
+                  <BulletedListPickerPlugin />
+                  <CheckListPickerPlugin />
+                  <QuotePickerPlugin />
+                  <CodePickerPlugin />
+                  <DividerPickerPlugin />
+                  <ColumnsPickerPlugin />
+                  <ImagePickerPlugin />
+                  <CardPickerPlugin />
+                  <CollapsiblePickerPlugin />
+                  <DateTimePickerPlugin />
+                  <PullQuotePickerPlugin />
+                  <ReviewPickerPlugin />
+                  <PollPickerPlugin />
+                </ComponentPicker>
+              </div>
+            </div>
           </div>
-          <ActivityBar>
-            <div className="flex items-center gap-3">
+          <ActivityBar className="border-border bg-muted/20">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
               <CountPlugin />
             </div>
-            <div className="ms-auto flex items-center gap-3">
+            <div className="ms-auto flex items-center gap-1 sm:gap-3">
               <SpeechToTextPlugin />
               <ReadOnlyTogglePlugin />
               <ShortcutPlugin />
@@ -264,7 +292,7 @@ function EditorWrapper({ children }: { children: React.ReactNode }) {
       <div
         dir={dir}
         lang={language}
-        className="relative flex min-h-0 w-full flex-1 flex-col min-w-0 rounded-lg border border-input"
+        className="relative flex h-full min-w-0 flex-col"
       >
         {children}
       </div>
