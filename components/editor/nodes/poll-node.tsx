@@ -26,7 +26,6 @@ import { useLexicalNodeSelection } from "@lexical/react/useLexicalNodeSelection"
 
 import { cn } from "cn";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Plus as LucidePlus, X as LucideX } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { Checkbox } from "@/components/editor/ui/checkbox";
@@ -238,7 +237,6 @@ function PollOptionComponent({
     onSelect?: () => void,
   ) => void;
 }): JSX.Element {
-  const { t } = useTranslation();
   const isEditable = useLexicalEditable();
   const votes = option.votes.length;
   const checked = option.votes.includes(LOCAL_VOTER);
@@ -248,7 +246,7 @@ function PollOptionComponent({
       <Checkbox
         checked={checked}
         disabled={!isEditable}
-        aria-label={option.text || `${t.pollOptionPlaceholder} ${index + 1}`}
+        aria-label={option.text || `Option ${index + 1}`}
         onCheckedChange={() => {
           withPollNode((node) => {
             node.toggleVote(option, LOCAL_VOTER);
@@ -263,13 +261,13 @@ function PollOptionComponent({
           }}
         />
         <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-          {votes > 0 && `${votes} ${votes === 1 ? t.pollVote : t.pollVotes}`}
+          {votes > 0 && `${votes} ${votes === 1 ? "vote" : "votes"}`}
         </span>
         <Input
           value={option.text}
           disabled={!isEditable}
           className="bg-transparent pe-16 dark:bg-transparent"
-          placeholder={`${t.pollOptionPlaceholder} ${index + 1}`}
+          placeholder={`Option ${index + 1}`}
           onChange={(e) => {
             const target = e.target;
             const value = target.value;
@@ -291,7 +289,7 @@ function PollOptionComponent({
         size="icon-sm"
         className="text-muted-foreground"
         disabled={!isEditable || options.length < 3}
-        aria-label={t.pollRemoveOption}
+        aria-label="Remove option"
         onClick={() => {
           withPollNode((node) => {
             node.deleteOption(option);
@@ -314,7 +312,6 @@ function PollComponent({
   question: string;
 }): JSX.Element {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const isEditable = useLexicalEditable();
   const totalVotes = useMemo(() => getTotalVotes(options), [options]);
   const [isSelected, setSelected, clearSelection] =
@@ -373,7 +370,7 @@ function PollComponent({
         value={question}
         disabled={!isEditable}
         className="border-transparent bg-transparent text-sm font-medium shadow-none dark:bg-transparent"
-        placeholder={t.pollQuestionPlaceholder}
+        placeholder="Poll question"
         onChange={(e) => {
           const target = e.target;
           const value = target.value;
@@ -407,7 +404,7 @@ function PollComponent({
           onClick={addOption}
         >
           <LucidePlus />
-          {t.pollAddOption}
+          Add option
         </Button>
       </div>
     </div>

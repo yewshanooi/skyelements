@@ -32,8 +32,6 @@ import { $setBlocksType } from "@lexical/selection";
 import { $findMatchingParent, mergeRegister } from "@lexical/utils";
 
 import { $getSelectedNode } from "@/components/editor/extensions/format-state";
-import type { Locale } from "@/components/editor/locales";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Heading1 as LucideHeading1,
   Heading2 as LucideHeading2,
@@ -68,38 +66,38 @@ type BlockType = (typeof BLOCK_TYPES)[number];
 
 const BLOCK_ITEMS: Record<
   BlockType,
-  { labelKey: keyof Locale; icon: ReactNode }
+  { label: string; icon: ReactNode }
 > = {
   paragraph: {
-    labelKey: "paragraph",
+    label: "Paragraph",
     icon: <LucidePilcrow className="text-muted-foreground" />,
   },
   h1: {
-    labelKey: "heading1",
+    label: "Heading 1",
     icon: <LucideHeading1 className="text-muted-foreground" />,
   },
   h2: {
-    labelKey: "heading2",
+    label: "Heading 2",
     icon: <LucideHeading2 className="text-muted-foreground" />,
   },
   h3: {
-    labelKey: "heading3",
+    label: "Heading 3",
     icon: <LucideHeading3 className="text-muted-foreground" />,
   },
   number: {
-    labelKey: "numberedListBlock",
+    label: "Numbered List",
     icon: <LucideListOrdered className="text-muted-foreground" />,
   },
   bullet: {
-    labelKey: "bulletedListBlock",
+    label: "Bulleted List",
     icon: <LucideList className="text-muted-foreground" />,
   },
   check: {
-    labelKey: "checkListBlock",
+    label: "Check List",
     icon: <LucideListTodo className="text-muted-foreground" />,
   },
   quote: {
-    labelKey: "quote",
+    label: "Quote",
     icon: <LucideTextQuote className="text-muted-foreground" />,
   },
 };
@@ -174,7 +172,6 @@ function useBlockType(): BlockType {
 
 export function BlockFormatToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t, dir, language } = useTranslation();
   const blockType = useBlockType();
   const isEditable = useLexicalEditable();
 
@@ -202,11 +199,10 @@ export function BlockFormatToolbarPlugin() {
 
   return (
     <Combobox
-      key={language}
       items={items}
       value={blockType}
       disabled={!isEditable}
-      itemToStringLabel={(item) => t[BLOCK_ITEMS[item].labelKey]}
+      itemToStringLabel={(item) => BLOCK_ITEMS[item].label}
       onValueChange={(value) => {
         if (!value) {
           return;
@@ -234,19 +230,19 @@ export function BlockFormatToolbarPlugin() {
       }}
     >
       <ComboboxInput
-        aria-label={t.blockFormatTrigger}
+        aria-label="Format"
         disabled={!isEditable}
         className="h-7 w-48"
       />
-      <ComboboxContent dir={dir}>
-        <ComboboxEmpty>{t.noMatches}</ComboboxEmpty>
+      <ComboboxContent>
+        <ComboboxEmpty>No matches.</ComboboxEmpty>
         <ComboboxList>
           {(item: BlockType) => {
-            const { labelKey, icon } = BLOCK_ITEMS[item];
+            const { label, icon } = BLOCK_ITEMS[item];
             return (
-              <ComboboxItem key={item} value={item}>
+              <ComboboxItem key={item} value={item} className="cursor-pointer">
                 {icon}
-                {t[labelKey]}
+                {label}
               </ComboboxItem>
             );
           }}

@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { LayoutPanelTop as LucideLayoutPanelTop } from "lucide-react";
 
 export function CardPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "card",
-        label: t.insertCard,
+        label: "Card",
         icon: <LucideLayoutPanelTop className="text-muted-foreground" />,
         keywords: ["card", "panel", "container", "box"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function CardPickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

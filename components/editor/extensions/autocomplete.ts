@@ -32,8 +32,6 @@ import {
 } from "@lexical/extension";
 import { $isAtNodeEnd } from "@lexical/selection";
 
-import { english } from "@/components/editor/locales";
-
 export interface AutocompleteDictionary {
   readonly minPrefixLength: number;
   query(prefix: string): null | string;
@@ -200,8 +198,7 @@ function formatSuggestionText(
   }
   const isRTL =
     rootElem !== null && getComputedStyle(rootElem).direction === "rtl";
-  const swipeWord = english.autocompleteSwipe;
-  return `${suggestion} (${swipeWord} ${isRTL ? "⬅" : "⮕"})`;
+  return `${suggestion} (SWIPE ${isRTL ? "⬅" : "⮕"})`;
 }
 
 function syncGhost(

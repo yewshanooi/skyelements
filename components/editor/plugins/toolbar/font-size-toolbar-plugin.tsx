@@ -10,7 +10,6 @@ import {
   DEFAULT_FONT_SIZE,
   useFormatStateValue,
 } from "@/components/editor/extensions/format-state";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Minus as LucideMinus, Plus as LucidePlus } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { ButtonGroup } from "@/components/editor/ui/button-group";
@@ -26,7 +25,6 @@ const MAX_FONT_SIZE = 72;
 
 export function FontSizeToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const fontSize = useFormatStateValue("fontSize");
   const isEditable = useLexicalEditable();
   const currentSize = Number.parseInt(fontSize, 10) || DEFAULT_FONT_SIZE;
@@ -55,7 +53,7 @@ export function FontSizeToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.decreaseFontSize}
+              aria-label="Decrease font size"
               disabled={!isEditable || currentSize <= MIN_FONT_SIZE}
               onClick={() => {
                 updateFontSize(currentSize - 2);
@@ -65,11 +63,11 @@ export function FontSizeToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.decreaseFontSize}</TooltipContent>
+        <TooltipContent>Decrease font size</TooltipContent>
       </Tooltip>
       <Input
         inputMode="numeric"
-        aria-label={t.fontSizeTitle}
+        aria-label="Font size"
         disabled={!isEditable}
         value={inputValue}
         className="h-7 w-11 px-1 text-center md:text-[0.8rem]"
@@ -92,7 +90,7 @@ export function FontSizeToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.increaseFontSize}
+              aria-label="Increase font size"
               disabled={!isEditable || currentSize >= MAX_FONT_SIZE}
               onClick={() => {
                 updateFontSize(currentSize + 2);
@@ -102,7 +100,7 @@ export function FontSizeToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.increaseFontSize}</TooltipContent>
+        <TooltipContent>Increase font size</TooltipContent>
       </Tooltip>
     </ButtonGroup>
   );

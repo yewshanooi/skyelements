@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { ListTodo as LucideListTodo } from "lucide-react";
 
 export function PollPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "poll",
-        label: t.insertPoll,
+        label: "Poll",
         icon: <LucideListTodo className="text-muted-foreground" />,
         keywords: ["poll", "vote", "survey", "question"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function PollPickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

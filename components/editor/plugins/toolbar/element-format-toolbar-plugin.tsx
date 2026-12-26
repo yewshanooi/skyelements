@@ -6,8 +6,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { useFormatStateValue } from "@/components/editor/extensions/format-state";
-import type { Locale } from "@/components/editor/locales";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   AlignCenter as LucideAlignCenter,
   AlignJustify as LucideAlignJustify,
@@ -28,13 +26,12 @@ import {
 
 type AlignItem = {
   value: Exclude<ElementFormatType, "">;
-  labelKey: keyof Locale;
+  label: string;
   icon: ReactNode;
 };
 
 function AlignToggleGroup({ items }: { items: AlignItem[] }) {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const elementFormat = useFormatStateValue("elementFormat");
   const isEditable = useLexicalEditable();
   return (
@@ -51,16 +48,16 @@ function AlignToggleGroup({ items }: { items: AlignItem[] }) {
         }
       }}
     >
-      {items.map(({ value, labelKey, icon }) => (
+      {items.map(({ value, label, icon }) => (
         <Tooltip key={value}>
           <TooltipTrigger
             render={
-              <ToggleGroupItem value={value} aria-label={t[labelKey]}>
+              <ToggleGroupItem value={value} aria-label={label}>
                 {icon}
               </ToggleGroupItem>
             }
           />
-          <TooltipContent>{t[labelKey]}</TooltipContent>
+          <TooltipContent>{label}</TooltipContent>
         </Tooltip>
       ))}
     </ToggleGroup>
@@ -77,34 +74,34 @@ export function ElementFormatToolbarPlugin({
       {
         value: "left",
         icon: <LucideAlignLeft />,
-        labelKey: "alignLeft",
+        label: "Align left",
       },
       {
         value: "center",
         icon: <LucideAlignCenter />,
-        labelKey: "alignCenter",
+        label: "Align center",
       },
       {
         value: "right",
         icon: <LucideAlignRight />,
-        labelKey: "alignRight",
+        label: "Align right",
       },
       {
         value: "justify",
         icon: <LucideAlignJustify />,
-        labelKey: "alignJustify",
+        label: "Justify",
       },
     ],
     [
       {
         value: "start",
         icon: <LucidePilcrowLeft />,
-        labelKey: "alignStart",
+        label: "Align start",
       },
       {
         value: "end",
         icon: <LucidePilcrowRight />,
-        labelKey: "alignEnd",
+        label: "Align end",
       },
     ],
   ];

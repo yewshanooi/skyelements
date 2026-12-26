@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { ListTodo as LucideListTodo } from "lucide-react";
 
 export function CheckListPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "check-list",
-        label: t.checkListBlock,
+        label: "Check List",
         icon: <LucideListTodo className="text-muted-foreground" />,
         keywords: ["check list", "todo list", "checkbox"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function CheckListPickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

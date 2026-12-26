@@ -87,7 +87,6 @@ import { FloatingToolbarPlugin } from "@/components/editor/plugins/floating/floa
 import { LinkEditorPlugin } from "@/components/editor/plugins/floating/link-editor-plugin";
 import { RubyEditorPlugin } from "@/components/editor/plugins/floating/ruby-editor-plugin";
 import { TableHoverActionsPlugin } from "@/components/editor/plugins/floating/table-hover-actions-plugin";
-import { useLanguage } from "@/components/editor/plugins/i18n-plugin";
 import { MentionPlugin } from "@/components/editor/plugins/mention-plugin";
 import { BlockFormatToolbarPlugin } from "@/components/editor/plugins/toolbar/block-format-toolbar-plugin";
 import { ClearToolbarPlugin } from "@/components/editor/plugins/toolbar/clear-toolbar-plugin";
@@ -105,8 +104,6 @@ import { Toolbar } from "@/components/editor/plugins/toolbar/toolbar-plugin";
 import { editorTheme } from "@/components/editor/theme";
 import { EDITOR_TRANSFORMERS } from "@/components/editor/transformers";
 import { TooltipProvider } from "@/components/editor/ui/tooltip";
-import { TableOfContentsPlugin } from "@/components/editor/plugins/table-of-contents-plugin";
-import { DirectionProvider } from "@/components/editor/ui/direction";
 
 function NoteEditor({
   children,
@@ -175,7 +172,7 @@ function NoteEditor({
     <TooltipProvider>
       <LexicalExtensionComposer extension={app} contentEditable={null}>
         <OnChangePlugin ignoreSelectionChange onChange={onChange} />
-        <EditorWrapper>
+        <div className="relative flex h-full min-w-0 flex-col">
           <Toolbar>
             <FindReplaceToolbarPlugin />
             <HistoryToolbarPlugin />
@@ -221,7 +218,6 @@ function NoteEditor({
           <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin md:px-4 md:scrollbar-gutter-stable">
             {/* Match Skye's text column while reserving space for the block handles. */}
             <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col pt-6 pb-12 md:max-w-[50rem] md:pt-12">
-              <TableOfContentsPlugin />
               <div className={draggableContentPadding}>
                 {children}
               </div>
@@ -277,25 +273,10 @@ function NoteEditor({
               <ShortcutPlugin />
             </div>
           </ActivityBar>
-        </EditorWrapper>
+        </div>
       </LexicalExtensionComposer>
     </TooltipProvider>
   );
 }
 
 export const Editor = memo(NoteEditor);
-
-function EditorWrapper({ children }: { children: React.ReactNode }) {
-  const { language, dir } = useLanguage();
-  return (
-    <DirectionProvider direction={dir}>
-      <div
-        dir={dir}
-        lang={language}
-        className="relative flex h-full min-w-0 flex-col"
-      >
-        {children}
-      </div>
-    </DirectionProvider>
-  );
-}

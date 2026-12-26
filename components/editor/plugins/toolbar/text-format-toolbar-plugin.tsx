@@ -6,8 +6,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { useFormatStateValue } from "@/components/editor/extensions/format-state";
-import type { Locale } from "@/components/editor/locales";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Bold as LucideBold,
   CaseLower as LucideCaseLower,
@@ -33,69 +31,69 @@ import {
 
 const FORMAT_GROUPS: {
   format: TextFormatType;
-  labelKey: keyof Locale;
+  label: string;
   icon: ReactNode;
 }[][] = [
   [
     {
       format: "bold",
-      labelKey: "bold",
+      label: "Bold",
       icon: <LucideBold />,
     },
     {
       format: "italic",
-      labelKey: "italic",
+      label: "Italic",
       icon: <LucideItalic />,
     },
     {
       format: "underline",
-      labelKey: "underline",
+      label: "Underline",
       icon: <LucideUnderline />,
     },
     {
       format: "strikethrough",
-      labelKey: "strikethrough",
+      label: "Strikethrough",
       icon: <LucideStrikethrough />,
     },
   ],
   [
     {
       format: "highlight",
-      labelKey: "highlight",
+      label: "Highlight",
       icon: <LucideHighlighter />,
     },
     {
       format: "code",
-      labelKey: "inlineCode",
+      label: "Inline code",
       icon: <LucideCode />,
     },
   ],
   [
     {
       format: "subscript",
-      labelKey: "subscript",
+      label: "Subscript",
       icon: <LucideSubscript />,
     },
     {
       format: "superscript",
-      labelKey: "superscript",
+      label: "Superscript",
       icon: <LucideSuperscript />,
     },
   ],
   [
     {
       format: "uppercase",
-      labelKey: "uppercase",
+      label: "Uppercase",
       icon: <LucideCaseUpper />,
     },
     {
       format: "lowercase",
-      labelKey: "lowercase",
+      label: "Lowercase",
       icon: <LucideCaseLower />,
     },
     {
       format: "capitalize",
-      labelKey: "titleCase",
+      label: "Title case",
       icon: <LucideCaseSensitive />,
     },
   ],
@@ -107,7 +105,6 @@ function FormatToggleGroup({
   items: (typeof FORMAT_GROUPS)[number];
 }) {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const formats = useFormatStateValue("formats");
   const isEditable = useLexicalEditable();
   return (
@@ -127,16 +124,16 @@ function FormatToggleGroup({
         }
       }}
     >
-      {items.map(({ format, labelKey, icon }) => (
+      {items.map(({ format, label, icon }) => (
         <Tooltip key={format}>
           <TooltipTrigger
             render={
-              <ToggleGroupItem value={format} aria-label={t[labelKey]}>
+              <ToggleGroupItem value={format} aria-label={label}>
                 {icon}
               </ToggleGroupItem>
             }
           />
-          <TooltipContent>{t[labelKey]}</TooltipContent>
+          <TooltipContent>{label}</TooltipContent>
         </Tooltip>
       ))}
     </ToggleGroup>

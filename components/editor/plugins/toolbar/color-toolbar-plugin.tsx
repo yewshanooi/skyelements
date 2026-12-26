@@ -9,7 +9,6 @@ import { $patchStyleText } from "@lexical/selection";
 import { cn } from "cn";
 
 import { useFormatStateValue } from "@/components/editor/extensions/format-state";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Baseline as LucideBaseline,
   PaintBucket as LucidePaintBucket,
@@ -76,17 +75,16 @@ function ColorPicker({
 }
 
 export function ColorToolbarPlugin() {
-  const { t } = useTranslation();
   return (
     <ButtonGroup>
       <ColorPicker
         property="color"
-        label={t.textColor}
+        label="Text color"
         icon={<LucideBaseline />}
       />
       <ColorPicker
         property="background-color"
-        label={t.backgroundColor}
+        label="Background color"
         icon={<LucidePaintBucket />}
       />
     </ButtonGroup>

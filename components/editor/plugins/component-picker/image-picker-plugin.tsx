@@ -5,24 +5,22 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Image as LucideImage } from "lucide-react";
 
 export function ImagePickerPlugin() {
-  const { t } = useTranslation();
   const { pick, input } = useImageFilePicker();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "image",
-        label: t.insertImage,
+        label: "Image",
         icon: <LucideImage className="text-muted-foreground" />,
         keywords: ["image", "photo", "picture", "file", "img"],
         onSelect: pick,
       },
     ],
-    [t, pick],
+    [pick],
   );
 
   useComponentPickerItems(items);

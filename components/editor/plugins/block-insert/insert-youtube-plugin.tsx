@@ -6,7 +6,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { INSERT_YOUTUBE_COMMAND } from "@/components/editor/extensions/youtube";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { SquarePlay as LucideSquarePlay } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { Input } from "@/components/editor/ui/input";
@@ -37,7 +36,6 @@ export function parseYouTubeVideoID(url: string): string | null {
 export function InsertYouTubePlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t, dir } = useTranslation();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const videoID = parseYouTubeVideoID(url);
@@ -72,7 +70,7 @@ export function InsertYouTubePlugin() {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={t.insertYoutube}
+                  aria-label="YouTube"
                   disabled={!isEditable}
                 >
                   <LucideSquarePlay />
@@ -81,13 +79,13 @@ export function InsertYouTubePlugin() {
             />
           }
         />
-        <TooltipContent>{t.insertYoutube}</TooltipContent>
+        <TooltipContent>YouTube</TooltipContent>
       </Tooltip>
-      <PopoverContent dir={dir} align="start" className="w-72">
+      <PopoverContent align="start" className="w-72">
         <div className="flex flex-col gap-2">
           <Input
             dir="ltr"
-            placeholder={t.youtubeUrlPlaceholder}
+            placeholder="Paste a YouTube link"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             onKeyDown={(event) => {
@@ -98,7 +96,7 @@ export function InsertYouTubePlugin() {
             }}
           />
           <Button size="sm" disabled={!videoID} onClick={onSubmit}>
-            {t.embedYoutube}
+            Embed video
           </Button>
         </div>
       </PopoverContent>

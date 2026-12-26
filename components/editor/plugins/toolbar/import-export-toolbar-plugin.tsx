@@ -8,7 +8,6 @@ import {
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   FileDown as LucideFileDown,
   FileUp as LucideFileUp,
@@ -50,7 +49,6 @@ export function ImportExportToolbarPlugin({
   transformers?: Transformer[];
 }) {
   const [editor] = useLexicalComposerContext();
-  const { t, dir, language } = useTranslation();
   const isEditable = useLexicalEditable();
 
   const namespace = editor._config.namespace;
@@ -72,7 +70,7 @@ export function ImportExportToolbarPlugin({
 
   const exportHtml = () => {
     const body = editor.read(() => $generateHtmlFromNodes(editor));
-    const html = `<!doctype html>\n<html lang="${language}" dir="${dir}">\n<body>\n${body}\n</body>\n</html>`;
+    const html = `<!doctype html>\n<html lang="en" dir="ltr">\n<body>\n${body}\n</body>\n</html>`;
     downloadFile(html, `${getFileName()}.html`, "text/html");
   };
 
@@ -84,7 +82,7 @@ export function ImportExportToolbarPlugin({
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.importFile}
+              aria-label="Import"
               disabled={!isEditable}
               onClick={() => {
                 importFile(editor);
@@ -94,7 +92,7 @@ export function ImportExportToolbarPlugin({
             </Button>
           }
         />
-        <TooltipContent>{t.importFile}</TooltipContent>
+        <TooltipContent>Import</TooltipContent>
       </Tooltip>
       <DropdownMenu>
         <Tooltip>
@@ -105,7 +103,7 @@ export function ImportExportToolbarPlugin({
                   <Button
                     variant="outline"
                     size="icon-sm"
-                    aria-label={t.exportAs}
+                    aria-label="Export as"
                   >
                     <LucideFileDown />
                   </Button>
@@ -113,17 +111,17 @@ export function ImportExportToolbarPlugin({
               />
             }
           />
-          <TooltipContent>{t.exportAs}</TooltipContent>
+          <TooltipContent>Export as</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent dir={dir}>
+        <DropdownMenuContent>
           <DropdownMenuItem onClick={exportLexical}>
-            {t.exportLexical}
+            Lexical
           </DropdownMenuItem>
           <DropdownMenuItem onClick={exportMarkdown}>
-            {t.exportMarkdown}
+            Markdown
           </DropdownMenuItem>
           <DropdownMenuItem onClick={exportHtml}>
-            {t.exportHtml}
+            HTML
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

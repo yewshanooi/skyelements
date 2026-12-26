@@ -16,7 +16,6 @@ import {
   $createEmojiNode,
   EMOJI_CLASS_NAME,
 } from "@/components/editor/nodes/emoji-node";
-import { useLanguage } from "@/components/editor/plugins/i18n-plugin";
 import {
   Command,
   CommandItem,
@@ -105,7 +104,6 @@ class EmojiTypeaheadOption extends MenuOption {
 
 export function EmojiPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { dir } = useLanguage();
   const [queryString, setQueryString] = useState<string | null>(null);
 
   const checkForTriggerMatch = useBasicTypeaheadTriggerMatch(":", {
@@ -157,7 +155,6 @@ export function EmojiPickerPlugin() {
         anchorElementRef.current && options.length > 0 ? (
           <Popover open>
             <PopoverPrimitive.Portal
-              dir={dir}
               container={anchorElementRef.current}
             >
               <PopoverTrigger
@@ -170,7 +167,6 @@ export function EmojiPickerPlugin() {
                 }
               />
               <PopoverContent
-                dir={dir}
                 side="bottom"
                 align="start"
                 sideOffset={6}

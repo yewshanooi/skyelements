@@ -14,14 +14,9 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { INSERT_FIGMA_COMMAND } from "@/components/editor/extensions/figma";
 import { INSERT_TWEET_COMMAND } from "@/components/editor/extensions/twitter";
 import { INSERT_YOUTUBE_COMMAND } from "@/components/editor/extensions/youtube";
-import type { Locale } from "@/components/editor/locales";
 import { parseFigmaDocumentID } from "@/components/editor/plugins/block-insert/insert-figma-plugin";
 import { parseTweetID } from "@/components/editor/plugins/block-insert/insert-twitter-plugin";
 import { parseYouTubeVideoID } from "@/components/editor/plugins/block-insert/insert-youtube-plugin";
-import {
-  useLanguage,
-  useTranslation,
-} from "@/components/editor/plugins/i18n-plugin";
 import {
   Frame as LucideFrame,
   MessageSquareQuote as LucideMessageSquareQuote,
@@ -40,13 +35,13 @@ import {
 } from "@/components/editor/ui/popover";
 
 type EditorEmbedConfig = EmbedConfig & {
-  labelKey: keyof Locale;
+  label: string;
   icon: ReactElement;
 };
 
 const YouTubeEmbedConfig: EditorEmbedConfig = {
   type: "youtube-video",
-  labelKey: "embedYoutube",
+  label: "Embed video",
   icon: <LucideSquarePlay className="size-4 text-muted-foreground" />,
   parseUrl: (text: string) => {
     const id = parseYouTubeVideoID(text);
@@ -59,7 +54,7 @@ const YouTubeEmbedConfig: EditorEmbedConfig = {
 
 const TwitterEmbedConfig: EditorEmbedConfig = {
   type: "tweet",
-  labelKey: "embedTweet",
+  label: "Embed post",
   icon: <LucideMessageSquareQuote className="size-4 text-muted-foreground" />,
   parseUrl: (text: string) => {
     const id = parseTweetID(text);
@@ -72,7 +67,7 @@ const TwitterEmbedConfig: EditorEmbedConfig = {
 
 const FigmaEmbedConfig: EditorEmbedConfig = {
   type: "figma",
-  labelKey: "embedFigma",
+  label: "Embed design",
   icon: <LucideFrame className="size-4 text-muted-foreground" />,
   parseUrl: (text: string) => {
     const id = parseFigmaDocumentID(text);
@@ -105,9 +100,6 @@ class EditorAutoEmbedOption extends AutoEmbedOption {
 const dismissIcon = <LucideX className="size-4 text-muted-foreground" />;
 
 export function AutoEmbedPlugin() {
-  const { t } = useTranslation();
-  const { dir } = useLanguage();
-
   const getMenuOptions = useCallback(
     (
       activeEmbedConfig: EditorEmbedConfig,
@@ -115,19 +107,19 @@ export function AutoEmbedPlugin() {
       dismissFn: () => void,
     ) => [
       new EditorAutoEmbedOption(
-        t.autoEmbedDismiss,
+        "Dismiss",
         dismissIcon,
         {
           onSelect: dismissFn,
         },
       ),
       new EditorAutoEmbedOption(
-        t[activeEmbedConfig.labelKey],
+        activeEmbedConfig.label,
         activeEmbedConfig.icon,
         { onSelect: embedFn },
       ),
     ],
-    [t],
+    [],
   );
 
   return (
@@ -151,7 +143,6 @@ export function AutoEmbedPlugin() {
                 }
               />
               <PopoverContent
-                dir={dir}
                 side="bottom"
                 align="start"
                 sideOffset={6}

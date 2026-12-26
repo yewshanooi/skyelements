@@ -5,7 +5,6 @@ import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 import { $patchStyleText } from "@lexical/selection";
 
 import { useFormatStateValue } from "@/components/editor/extensions/format-state";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Combobox,
   ComboboxContent,
@@ -26,7 +25,6 @@ const FONT_FAMILIES = [
 
 export function FontFamilyToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t, dir } = useTranslation();
   const fontFamily = useFormatStateValue("fontFamily");
   const isEditable = useLexicalEditable();
 
@@ -46,15 +44,15 @@ export function FontFamilyToolbarPlugin() {
       }}
     >
       <ComboboxInput
-        aria-label={t.fontFamilyPlaceholder}
+        aria-label="Font"
         disabled={!isEditable}
         className="h-7 w-44"
       />
-      <ComboboxContent dir={dir}>
-        <ComboboxEmpty>{t.noMatches}</ComboboxEmpty>
+      <ComboboxContent>
+        <ComboboxEmpty>No matches.</ComboboxEmpty>
         <ComboboxList>
           {(family: string) => (
-            <ComboboxItem key={family} value={family}>
+            <ComboboxItem key={family} value={family} className="cursor-pointer">
               <span style={{ fontFamily: family }}>{family}</span>
             </ComboboxItem>
           )}

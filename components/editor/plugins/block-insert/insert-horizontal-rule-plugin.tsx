@@ -4,7 +4,6 @@ import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/extension";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Minus as LucideMinus } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import {
@@ -16,7 +15,6 @@ import {
 export function InsertHorizontalRulePlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t } = useTranslation();
 
   return (
     <Tooltip>
@@ -25,7 +23,7 @@ export function InsertHorizontalRulePlugin() {
           <Button
             variant="outline"
             size="icon-sm"
-            aria-label={t.insertHorizontalRule}
+            aria-label="Horizontal rule"
             disabled={!isEditable}
             onClick={() => {
               editor.update(() => {
@@ -40,7 +38,7 @@ export function InsertHorizontalRulePlugin() {
           </Button>
         }
       />
-      <TooltipContent>{t.insertHorizontalRule}</TooltipContent>
+      <TooltipContent>Horizontal rule</TooltipContent>
     </Tooltip>
   );
 }

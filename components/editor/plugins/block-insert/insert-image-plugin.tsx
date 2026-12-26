@@ -6,7 +6,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { INSERT_IMAGE_COMMAND } from "@/components/editor/nodes/image-node";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Image as LucideImage } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import {
@@ -69,7 +68,6 @@ export function useImageFilePicker() {
 
 export function InsertImagePlugin() {
   const isEditable = useLexicalEditable();
-  const { t } = useTranslation();
   const { pick, input } = useImageFilePicker();
 
   return (
@@ -80,7 +78,7 @@ export function InsertImagePlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.insertImage}
+              aria-label="Image"
               disabled={!isEditable}
               onClick={pick}
             >
@@ -88,7 +86,7 @@ export function InsertImagePlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.insertImage}</TooltipContent>
+        <TooltipContent>Image</TooltipContent>
       </Tooltip>
       {input}
     </>

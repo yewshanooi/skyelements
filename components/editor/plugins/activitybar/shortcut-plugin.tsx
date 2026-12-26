@@ -3,8 +3,6 @@ import {
   type ShortcutName,
   formatShortcut,
 } from "@/components/editor/extensions/shortcuts";
-import type { Locale } from "@/components/editor/locales";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Keyboard as LucideKeyboard } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import {
@@ -18,63 +16,61 @@ import { Kbd, KbdGroup } from "@/components/editor/ui/kbd";
 
 type ShortcutRow = {
   name: ShortcutName | BuiltinShortcutName;
-  labelKey: keyof Locale;
+  label: string;
 };
 
-const SHORTCUT_GROUPS: { groupKey: keyof Locale; rows: ShortcutRow[] }[] = [
+const SHORTCUT_GROUPS: { group: string; rows: ShortcutRow[] }[] = [
   {
-    groupKey: "shortcutsHistory",
+    group: "History",
     rows: [
-      { name: "UNDO", labelKey: "undo" },
-      { name: "REDO", labelKey: "redo" },
+      { name: "UNDO", label: "Undo" },
+      { name: "REDO", label: "Redo" },
     ],
   },
   {
-    groupKey: "shortcutsFormatting",
+    group: "Formatting",
     rows: [
-      { name: "BOLD", labelKey: "bold" },
-      { name: "ITALIC", labelKey: "italic" },
-      { name: "UNDERLINE", labelKey: "underline" },
-      { name: "STRIKETHROUGH", labelKey: "strikethrough" },
-      { name: "INSERT_CODE_BLOCK", labelKey: "inlineCode" },
-      { name: "SUBSCRIPT", labelKey: "subscript" },
-      { name: "SUPERSCRIPT", labelKey: "superscript" },
-      { name: "LOWERCASE", labelKey: "lowercase" },
-      { name: "UPPERCASE", labelKey: "uppercase" },
-      { name: "CAPITALIZE", labelKey: "titleCase" },
-      { name: "LEFT_ALIGN", labelKey: "alignLeft" },
-      { name: "CENTER_ALIGN", labelKey: "alignCenter" },
-      { name: "RIGHT_ALIGN", labelKey: "alignRight" },
-      { name: "JUSTIFY_ALIGN", labelKey: "alignJustify" },
-      { name: "INDENT", labelKey: "indent" },
-      { name: "OUTDENT", labelKey: "outdent" },
-      { name: "CLEAR_FORMATTING", labelKey: "clearFormatting" },
+      { name: "BOLD", label: "Bold" },
+      { name: "ITALIC", label: "Italic" },
+      { name: "UNDERLINE", label: "Underline" },
+      { name: "STRIKETHROUGH", label: "Strikethrough" },
+      { name: "INSERT_CODE_BLOCK", label: "Inline code" },
+      { name: "SUBSCRIPT", label: "Subscript" },
+      { name: "SUPERSCRIPT", label: "Superscript" },
+      { name: "LOWERCASE", label: "Lowercase" },
+      { name: "UPPERCASE", label: "Uppercase" },
+      { name: "CAPITALIZE", label: "Title case" },
+      { name: "LEFT_ALIGN", label: "Align left" },
+      { name: "CENTER_ALIGN", label: "Align center" },
+      { name: "RIGHT_ALIGN", label: "Align right" },
+      { name: "JUSTIFY_ALIGN", label: "Justify" },
+      { name: "INDENT", label: "Indent" },
+      { name: "OUTDENT", label: "Outdent" },
+      { name: "CLEAR_FORMATTING", label: "Clear formatting" },
     ],
   },
   {
-    groupKey: "shortcutsParagraphs",
+    group: "Paragraphs & headings",
     rows: [
-      { name: "NORMAL", labelKey: "paragraph" },
-      { name: "HEADING1", labelKey: "heading1" },
-      { name: "HEADING2", labelKey: "heading2" },
-      { name: "HEADING3", labelKey: "heading3" },
-      { name: "QUOTE", labelKey: "quote" },
-      { name: "CODE_BLOCK", labelKey: "insertCodeBlock" },
+      { name: "NORMAL", label: "Paragraph" },
+      { name: "HEADING1", label: "Heading 1" },
+      { name: "HEADING2", label: "Heading 2" },
+      { name: "HEADING3", label: "Heading 3" },
+      { name: "QUOTE", label: "Quote" },
+      { name: "CODE_BLOCK", label: "Code block" },
     ],
   },
   {
-    groupKey: "shortcutsLists",
+    group: "Lists",
     rows: [
-      { name: "NUMBERED_LIST", labelKey: "numberedListBlock" },
-      { name: "BULLET_LIST", labelKey: "bulletedListBlock" },
-      { name: "CHECK_LIST", labelKey: "checkListBlock" },
+      { name: "NUMBERED_LIST", label: "Numbered List" },
+      { name: "BULLET_LIST", label: "Bulleted List" },
+      { name: "CHECK_LIST", label: "Check List" },
     ],
   },
 ];
 
 export function ShortcutPlugin() {
-  const { t, dir } = useTranslation();
-
   return (
     <Dialog>
       <DialogTrigger
@@ -83,30 +79,30 @@ export function ShortcutPlugin() {
             variant="ghost"
             size="icon-xs"
             className="text-muted-foreground"
-            title={t.keyboardShortcuts}
-            aria-label={t.keyboardShortcuts}
+            title="Keyboard shortcuts"
+            aria-label="Keyboard shortcuts"
           >
             <LucideKeyboard />
           </Button>
         }
       />
-      <DialogContent dir={dir} className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t.keyboardShortcuts}</DialogTitle>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
         </DialogHeader>
         <div className="-mx-4 no-scrollbar max-h-[60vh] overflow-y-auto px-4">
-          {SHORTCUT_GROUPS.map(({ groupKey, rows }) => (
-            <section key={groupKey} className="mb-4 last:mb-0">
+          {SHORTCUT_GROUPS.map(({ group, rows }) => (
+            <section key={group} className="mb-4 last:mb-0">
               <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">
-                {t[groupKey]}
+                {group}
               </h3>
               <div className="divide-y divide-border rounded-md border">
-                {rows.map(({ name, labelKey }) => (
+                {rows.map(({ name, label }) => (
                   <div
                     key={name}
                     className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm"
                   >
-                    <span>{t[labelKey]}</span>
+                    <span>{label}</span>
                     <KbdGroup>
                       {formatShortcut(name).map((segment, index) => (
                         <Kbd key={index}>{segment}</Kbd>

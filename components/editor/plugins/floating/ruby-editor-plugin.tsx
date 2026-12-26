@@ -33,7 +33,6 @@ import {
   hideFloatingAnchor,
   setFloatingAnchorRect,
 } from "@/components/editor/plugins/floating/floating-utils";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Check as LucideCheck, Trash2 as LucideTrash2 } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { Input } from "@/components/editor/ui/input";
@@ -56,7 +55,6 @@ function preventDefault(
 
 export function RubyEditorPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t, dir } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -252,16 +250,15 @@ export function RubyEditorPlugin() {
         className="pointer-events-none fixed top-0 left-0 opacity-0"
         style={{ transform: "translate(-10000px, -10000px)" }}
       />
-      <PopoverPrimitive.Portal dir={dir}>
+      <PopoverPrimitive.Portal>
         <PopoverContent
-          dir={dir}
           ref={contentRef}
           side="bottom"
           align="start"
           sideOffset={8}
           initialFocus={false}
           finalFocus={false}
-          aria-label={t.insertRuby}
+          aria-label="Ruby annotation"
           className="w-auto min-w-0 flex-row items-center gap-1.5 p-1.5"
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node)) {
@@ -282,8 +279,8 @@ export function RubyEditorPlugin() {
               }
             }}
             value={annotation}
-            placeholder={t.rubyAnnotationPlaceholder}
-            aria-label={t.rubyAnnotationPlaceholder}
+            placeholder="Annotation"
+            aria-label="Annotation"
             className="h-7 min-w-24 flex-1 md:text-[0.8rem]"
             onChange={(event) => {
               setAnnotation(event.target.value);
@@ -296,7 +293,7 @@ export function RubyEditorPlugin() {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={t.insertRuby}
+                  aria-label="Ruby annotation"
                   onMouseDown={preventDefault}
                   onClick={handleSubmit}
                 >
@@ -304,7 +301,7 @@ export function RubyEditorPlugin() {
                 </Button>
               }
             />
-            <TooltipContent>{t.insertRuby}</TooltipContent>
+            <TooltipContent>Ruby annotation</TooltipContent>
           </Tooltip>
           {rubyNodeKey !== null && (
             <Tooltip>
@@ -313,7 +310,7 @@ export function RubyEditorPlugin() {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={t.removeRuby}
+                    aria-label="Remove annotation"
                     onMouseDown={preventDefault}
                     onClick={handleDelete}
                   >
@@ -321,7 +318,7 @@ export function RubyEditorPlugin() {
                   </Button>
                 }
               />
-              <TooltipContent>{t.removeRuby}</TooltipContent>
+              <TooltipContent>Remove annotation</TooltipContent>
             </Tooltip>
           )}
         </PopoverContent>

@@ -9,18 +9,16 @@ import {
   type ComponentPickerItem,
   useComponentPickerItems,
 } from "@/components/editor/plugins/component-picker/component-picker-plugin";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { List as LucideList } from "lucide-react";
 
 export function BulletedListPickerPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
 
   const items = useMemo<ComponentPickerItem[]>(
     () => [
       {
         value: "bulleted-list",
-        label: t.bulletedListBlock,
+        label: "Bulleted List",
         icon: <LucideList className="text-muted-foreground" />,
         keywords: ["bulleted list", "unordered list", "ul"],
         onSelect: () => {
@@ -33,7 +31,7 @@ export function BulletedListPickerPlugin() {
         },
       },
     ],
-    [editor, t],
+    [editor],
   );
 
   useComponentPickerItems(items);

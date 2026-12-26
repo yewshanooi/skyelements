@@ -6,7 +6,6 @@ import { useExtensionDependency } from "@lexical/react/useExtensionComponent";
 import { useSignalValue } from "@lexical/react/useExtensionSignalValue";
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import { Redo2 as LucideRedo2, Undo2 as LucideUndo2 } from "lucide-react";
 import { Button } from "@/components/editor/ui/button";
 import { ButtonGroup } from "@/components/editor/ui/button-group";
@@ -18,7 +17,6 @@ import {
 
 export function HistoryToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const { canUndo, canRedo } = useExtensionDependency(HistoryExtension).output;
   const canUndoValue = useSignalValue(canUndo);
   const canRedoValue = useSignalValue(canRedo);
@@ -32,7 +30,7 @@ export function HistoryToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.undo}
+              aria-label="Undo"
               disabled={!isEditable || !canUndoValue}
               onClick={() => {
                 editor.dispatchCommand(UNDO_COMMAND, undefined);
@@ -42,7 +40,7 @@ export function HistoryToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.undo}</TooltipContent>
+        <TooltipContent>Undo</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
@@ -50,7 +48,7 @@ export function HistoryToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.redo}
+              aria-label="Redo"
               disabled={!isEditable || !canRedoValue}
               onClick={() => {
                 editor.dispatchCommand(REDO_COMMAND, undefined);
@@ -60,7 +58,7 @@ export function HistoryToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.redo}</TooltipContent>
+        <TooltipContent>Redo</TooltipContent>
       </Tooltip>
     </ButtonGroup>
   );

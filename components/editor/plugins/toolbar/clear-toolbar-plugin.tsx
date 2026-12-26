@@ -6,7 +6,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 
 import { clearFormatting } from "@/components/editor/extensions/format-state";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   RemoveFormatting as LucideRemoveFormatting,
   Trash2 as LucideTrash2,
@@ -33,7 +32,6 @@ function $isEditorEmpty() {
 
 export function ClearToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const { t } = useTranslation();
   const isEditable = useLexicalEditable();
   const [isEditorEmpty, setIsEditorEmpty] = useState(() =>
     editor.read($isEditorEmpty),
@@ -53,7 +51,7 @@ export function ClearToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.clearFormatting}
+              aria-label="Clear formatting"
               disabled={!isEditable}
               onClick={() => {
                 clearFormatting(editor);
@@ -63,7 +61,7 @@ export function ClearToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.clearFormatting}</TooltipContent>
+        <TooltipContent>Clear formatting</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
@@ -71,7 +69,7 @@ export function ClearToolbarPlugin() {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label={t.clearEditor}
+              aria-label="Clear editor contents"
               disabled={!isEditable || isEditorEmpty}
               onClick={() => {
                 editor.dispatchCommand(CLEAR_EDITOR_COMMAND, undefined);
@@ -82,7 +80,7 @@ export function ClearToolbarPlugin() {
             </Button>
           }
         />
-        <TooltipContent>{t.clearEditor}</TooltipContent>
+        <TooltipContent>Clear editor contents</TooltipContent>
       </Tooltip>
     </ButtonGroup>
   );

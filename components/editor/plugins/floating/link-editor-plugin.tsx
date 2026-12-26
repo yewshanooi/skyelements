@@ -38,7 +38,6 @@ import {
   hideFloatingAnchor,
   setFloatingAnchorRect,
 } from "@/components/editor/plugins/floating/floating-utils";
-import { useTranslation } from "@/components/editor/plugins/i18n-plugin";
 import {
   Check as LucideCheck,
   Pencil as LucidePencil,
@@ -67,7 +66,6 @@ function preventDefault(
 export function LinkEditorPlugin() {
   const [editor] = useLexicalComposerContext();
   const isEditable = useLexicalEditable();
-  const { t, dir } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [linkNodeKey, setLinkNodeKey] = useState<NodeKey | null>(null);
@@ -261,7 +259,7 @@ export function LinkEditorPlugin() {
         className="pointer-events-none fixed top-0 left-0 opacity-0"
         style={{ transform: "translate(-10000px, -10000px)" }}
       />
-      <PopoverPrimitive.Portal dir={dir}>
+      <PopoverPrimitive.Portal>
         <PopoverContent
           dir="ltr"
           ref={contentRef}
@@ -270,7 +268,7 @@ export function LinkEditorPlugin() {
           sideOffset={8}
           initialFocus={false}
           finalFocus={false}
-          aria-label={t.link}
+          aria-label="Link"
           className="w-auto min-w-0 flex-row items-center gap-1 p-1"
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node)) {
@@ -287,7 +285,7 @@ export function LinkEditorPlugin() {
                   }
                 }}
                 value={editedLinkUrl}
-                placeholder={t.linkUrlPlaceholder}
+                placeholder="Enter a URL"
                 className="h-7 w-56 md:text-[0.8rem]"
                 onChange={(event) => {
                   setEditedLinkUrl(event.target.value);
@@ -300,7 +298,7 @@ export function LinkEditorPlugin() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={t.cancel}
+                      aria-label="Cancel"
                       onMouseDown={preventDefault}
                       onClick={() => {
                         setIsEditMode(false);
@@ -310,7 +308,7 @@ export function LinkEditorPlugin() {
                     </Button>
                   }
                 />
-                <TooltipContent>{t.cancel}</TooltipContent>
+                <TooltipContent>Cancel</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger
@@ -318,7 +316,7 @@ export function LinkEditorPlugin() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={t.saveLink}
+                      aria-label="Save link"
                       onMouseDown={preventDefault}
                       onClick={handleLinkSubmission}
                     >
@@ -326,7 +324,7 @@ export function LinkEditorPlugin() {
                     </Button>
                   }
                 />
-                <TooltipContent>{t.saveLink}</TooltipContent>
+                <TooltipContent>Save link</TooltipContent>
               </Tooltip>
             </>
           ) : (
@@ -335,7 +333,7 @@ export function LinkEditorPlugin() {
                 href={sanitizeUrl(linkUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={t.openLink}
+                title="Open link"
                 className="max-w-56 truncate ps-2 text-[0.8rem] text-primary underline underline-offset-2"
               >
                 {linkUrl}
@@ -346,7 +344,7 @@ export function LinkEditorPlugin() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={t.editLink}
+                      aria-label="Edit link"
                       onMouseDown={preventDefault}
                       onClick={(event) => {
                         event.preventDefault();
@@ -358,7 +356,7 @@ export function LinkEditorPlugin() {
                     </Button>
                   }
                 />
-                <TooltipContent>{t.editLink}</TooltipContent>
+                <TooltipContent>Edit link</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger
@@ -366,7 +364,7 @@ export function LinkEditorPlugin() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={t.removeLink}
+                      aria-label="Remove link"
                       onMouseDown={preventDefault}
                       onClick={() => {
                         editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
@@ -376,7 +374,7 @@ export function LinkEditorPlugin() {
                     </Button>
                   }
                 />
-                <TooltipContent>{t.removeLink}</TooltipContent>
+                <TooltipContent>Remove link</TooltipContent>
               </Tooltip>
             </>
           )}
