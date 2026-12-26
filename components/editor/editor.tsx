@@ -177,29 +177,29 @@ function NoteEditor({
             <FindReplaceToolbarPlugin />
             <HistoryToolbarPlugin />
             <BlockFormatToolbarPlugin />
-            <div className="hidden @min-[29rem]:contents group-data-[expanded=true]/tools:contents">
+            <div className="hidden max-md:contents @min-[29rem]:contents group-data-[expanded=true]/tools:contents">
               <FontFamilyToolbarPlugin />
             </div>
-            <div className="hidden @min-[36rem]:contents group-data-[expanded=true]/tools:contents">
+            <div className="hidden max-md:contents @min-[36rem]:contents group-data-[expanded=true]/tools:contents">
               <FontSizeToolbarPlugin />
             </div>
-            <div className="hidden @min-[40rem]:contents group-data-[expanded=true]/tools:contents">
+            <div className="hidden max-md:contents @min-[40rem]:contents group-data-[expanded=true]/tools:contents">
               <ColorToolbarPlugin />
             </div>
-            <div className="hidden @min-[48rem]:contents group-data-[expanded=true]/tools:contents">
+            <div className="hidden max-md:contents @min-[48rem]:contents group-data-[expanded=true]/tools:contents">
               <TextFormatToolbarPlugin formats="basic" />
             </div>
-            <div className="hidden @min-[62rem]:contents group-data-[expanded=true]/tools:contents">
+            <div className="hidden max-md:contents @min-[62rem]:contents group-data-[expanded=true]/tools:contents">
               <TextFormatToolbarPlugin formats="advanced" />
             </div>
-            <div className="hidden @min-[74rem]:contents group-data-[expanded=true]/tools:contents">
+            <div className="hidden max-md:contents @min-[74rem]:contents group-data-[expanded=true]/tools:contents">
               <ElementFormatToolbarPlugin />
             </div>
-            <div className="hidden @min-[78rem]:contents group-data-[expanded=true]/tools:contents">
+            <div className="hidden max-md:contents @min-[78rem]:contents group-data-[expanded=true]/tools:contents">
               <IndentToolbarPlugin />
             </div>
-            <div className="hidden group-data-[expanded=true]/tools:contents">
-              <BlockInsert className="max-w-full flex-wrap">
+            <div className="hidden max-md:contents group-data-[expanded=true]/tools:contents">
+              <BlockInsert className="md:max-w-full md:flex-wrap">
                 <InsertCodeBlockPlugin />
                 <InsertColumnsPlugin />
                 <InsertEmojiPlugin />
@@ -263,7 +263,7 @@ function NoteEditor({
             </div>
           </div>
           <ActivityBar className="border-border bg-muted/20">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               <CountPlugin />
             </div>
             <div className="ms-auto flex items-center gap-1 sm:gap-3">

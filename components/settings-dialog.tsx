@@ -35,7 +35,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -372,7 +371,6 @@ export function SettingsDialog({
 
       syncProfile(updatedProfile)
       setCropDialogOpen(false)
-      setCropImageSrc(null)
       setProfileError(null)
     } catch (error) {
       if (uploadedAvatarPath && supabase) {
@@ -399,7 +397,6 @@ export function SettingsDialog({
 
       syncProfile(updatedProfile)
       setCropDialogOpen(false)
-      setCropImageSrc(null)
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : "Failed to remove avatar.")
       throw error
@@ -891,20 +888,13 @@ export function SettingsDialog({
       </AlertDialog>
 
       {/* Avatar Crop & Edit Dialog */}
-      {cropDialogOpen && <AvatarCropDialog
+      {cropImageSrc && <AvatarCropDialog
         key={cropImageSrc}
         open={cropDialogOpen}
         imageSrc={cropImageSrc}
         hasExistingImage={Boolean(form.avatarUrl || saved.avatarUrl)}
-        onOpenChange={(isOpen) => {
-          setCropDialogOpen(isOpen)
-          if (!isOpen) {
-            if (cropImageSrc?.startsWith("blob:")) {
-              URL.revokeObjectURL(cropImageSrc)
-            }
-            setCropImageSrc(null)
-          }
-        }}
+        onOpenChange={setCropDialogOpen}
+        onAfterClose={() => setCropImageSrc(null)}
         onCropSave={handleSaveAvatar}
         onRemove={handleRemoveAvatar}
       />}
@@ -914,7 +904,8 @@ export function SettingsDialog({
 
 interface AvatarCropDialogProps {
   open: boolean
-  imageSrc: string | null
+  imageSrc: string
+  onAfterClose: () => void
   hasExistingImage?: boolean
   onOpenChange: (open: boolean) => void
   onCropSave: (file: File) => Promise<void>
@@ -924,6 +915,7 @@ interface AvatarCropDialogProps {
 function AvatarCropDialog({
   open,
   imageSrc,
+  onAfterClose,
   hasExistingImage = false,
   onOpenChange,
   onCropSave,
@@ -933,7 +925,7 @@ function AvatarCropDialog({
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const dialogFileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const [currentImageSrc, setCurrentImageSrc] = useState<string | null>(imageSrc)
+  const [currentImageSrc, setCurrentImageSrc] = useState(imageSrc)
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 })
   const [imageLoading, setImageLoading] = useState(true)
   const [zoom, setZoom] = useState(1)
@@ -1138,14 +1130,18 @@ function AvatarCropDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        aria-describedby={undefined}
         className="p-0 w-[calc(100%-1rem)] sm:max-w-[400px] gap-0 overflow-hidden"
         showCloseButton={false}
+        onCloseAutoFocus={() => {
+          // Radix restores focus after the dialog's exit animation finishes.
+          if (open) return
+          if (currentImageSrc.startsWith("blob:")) URL.revokeObjectURL(currentImageSrc)
+          onAfterClose()
+        }}
       >
         <DialogHeader className="border-b px-4 py-3 sm:px-5 sm:py-3.5">
           <DialogTitleRow>Edit profile picture</DialogTitleRow>
-          <DialogDescription className="text-sm text-muted-foreground">
-            Drag to reposition, and use the slider to resize.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col items-center p-4 sm:p-5 gap-3.5">

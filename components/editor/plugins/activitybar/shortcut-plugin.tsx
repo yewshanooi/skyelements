@@ -9,9 +9,9 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
-  DialogTitle,
+  DialogTitleRow,
   DialogTrigger,
-} from "@/components/editor/ui/dialog";
+} from "@/components/ui/dialog";
 import { Kbd, KbdGroup } from "@/components/editor/ui/kbd";
 
 type ShortcutRow = {
@@ -73,26 +73,33 @@ const SHORTCUT_GROUPS: { group: string; rows: ShortcutRow[] }[] = [
 export function ShortcutPlugin() {
   return (
     <Dialog>
-      <DialogTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground"
-            title="Keyboard shortcuts"
-            aria-label="Keyboard shortcuts"
-          >
-            <LucideKeyboard />
-          </Button>
-        }
-      />
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground"
+          title="Keyboard shortcuts"
+          aria-label="Keyboard shortcuts"
+        >
+          <LucideKeyboard />
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="flex max-h-[75dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[400px]"
+      >
+        <DialogHeader className="shrink-0 border-b px-4 py-3 sm:px-5 sm:py-3.5">
+          <DialogTitleRow>Keyboard shortcuts</DialogTitleRow>
         </DialogHeader>
-        <div className="-mx-4 no-scrollbar max-h-[60vh] overflow-y-auto px-4">
+        <div
+          role="region"
+          aria-label="Shortcut list"
+          tabIndex={0}
+          className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 scrollbar-thin sm:p-5"
+        >
           {SHORTCUT_GROUPS.map(({ group, rows }) => (
-            <section key={group} className="mb-4 last:mb-0">
+            <section key={group}>
               <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">
                 {group}
               </h3>
@@ -100,10 +107,10 @@ export function ShortcutPlugin() {
                 {rows.map(({ name, label }) => (
                   <div
                     key={name}
-                    className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm"
+                    className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm sm:px-3"
                   >
                     <span>{label}</span>
-                    <KbdGroup>
+                    <KbdGroup className="shrink-0">
                       {formatShortcut(name).map((segment, index) => (
                         <Kbd key={index}>{segment}</Kbd>
                       ))}
